@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default copy: es-MX, ported from guaperrimo.ai/es.lproj. -->
+<resources>
+    <string name="app_name">Hechura</string>
+
+    <string name="invite_title">Escribe tu código de invitación</string>
+    <string name="invite_body">Hechura está en prueba cerrada. Usa el código que te dimos; solo lo pedimos una vez.</string>
+    <string name="invite_field_label">Código</string>
+    <string name="invite_enter">Entrar</string>
+    <string name="invite_checking">Comprobando…</string>
+    <string name="invite_footnote">¿No tienes código? Pídeselo a quien te invitó.</string>
+    <string name="invite_error_invalid">Ese código no existe. Revisa que esté completo, tal como te lo dimos.</string>
+    <string name="invite_error_unreachable">No pudimos comprobarlo. Revisa tu conexión e intenta de nuevo.</string>
+    <string name="invite_error_rejected">Tu código dejó de funcionar. Escríbelo otra vez o pide uno nuevo.</string>
+    <string name="limit_daily_sessions">Ya usaste tus 3 sesiones de hoy. Mañana puedes empezar otra.</string>
+    <string name="limit_spending">Por hoy llegamos al tope de la prueba. Vuelve a intentarlo mañana.</string>
+
+    <string name="consent_photo_label">Acepto el aviso de privacidad y que Hechura use mi foto de cuerpo completo y su análisis para recomendarme qué ponerme.</string>
+    <string name="consent_read_notice">Leer el aviso de privacidad</string>
+    <string name="consent_title">Antes de tu foto</string>
+    <string name="consent_body">Para recomendarte usamos una foto tuya de cuerpo completo: leemos tus colores y tus proporciones, y te mostramos los looks sobre ella. Necesitamos que lo aceptes una vez.</string>
+    <string name="consent_continue">Continuar</string>
+
+    <string name="camera_permission_title">Acceso a la Cámara</string>
+    <string name="camera_permission_message">Hechura necesita acceso a tu cámara para capturar fotos de tu outfit y analizar tu estilo.</string>
+    <string name="open_settings">Abrir Ajustes</string>
+    <string name="no_person">Colócate frente a la cámara</string>
+    <string name="camera_hint">Teléfono a 105 cm · tú a 120 cm</string>
+
+    <string name="retake">Repetir</string>
+    <string name="analyze_outfit">Usar esta foto</string>
+    <string name="continue_session">Continuar sesión</string>
+    <string name="upload_failed">No pudimos subir la foto. Revisa tu conexión e intenta de nuevo.</string>
+
+    <string name="session_title">Tu estilista</string>
+    <string name="preview_close">Cerrar</string>
+    <string name="thinking_first">Mirando tu foto…</string>
+    <string name="thinking_next">Pensando…</string>
+    <string name="error_generic">Algo salió mal. Intenta de nuevo.</string>
+    <string name="error_retry">Intentar de nuevo</string>
+
+    <string name="ui_continue">Continuar</string>
+    <string name="ui_pick_choice">Elige una opción para continuar</string>
+    <string name="ui_avoid">Evita</string>
+    <string name="ui_budget_format">%1$s de %2$s</string>
+    <string name="input_type_placeholder">Escribe tu respuesta…</string>
+    <string name="voice_send">Enviar</string>
+
+    <string name="looks_preparing">Generando tus looks…</string>
+    <string name="looks_first_ready">¡Tu primer look está listo!</string>
+    <string name="looks_all_ready">Tus looks están listos</string>
+    <string name="looks_see_one">Verme con este look</string>
+    <string name="looks_see_many">Verme con mis looks</string>
+    <string name="looks_timeout_slow">Tardando más de lo esperado…</string>
+    <string name="looks_timeout_retry">Seguimos trabajando. Puedes revisar más tarde.</string>
+    <string name="looks_piece_no_product">Sin producto encontrado todavía</string>
+    <string name="mirror_title">Tu Espejo de Estilo</string>
+    <string name="mirror_original">Original</string>
+    <string name="mirror_generating">Generando tu look…</string>
+
+    <string name="shopping_view">Mis looks</string>
+    <string name="shopping_title">Mis looks</string>
+    <string name="shopping_empty">Todavía no has guardado ningún look. Toca el corazón en el espejo y aquí lo tendrás, con sus prendas y tiendas cerca.</string>
+    <string name="shopping_total">Total aproximado</string>
+    <string name="mylooks_save_label">Guardar en Mis looks</string>
+    <string name="mylooks_saved_label">Guardado en Mis looks</string>
+    <string name="mylooks_saved_toast">Guardado en Mis looks</string>
+    <string name="mylooks_default_plan_name">Tu plan de estilo</string>
+    <string name="mylooks_delete">Eliminar</string>
+
+    <string name="preview_title">Tu estilo</string>
+    <string name="preview_palette">Tu paleta</string>
+    <string name="preview_avoid">Evita</string>
+    <string name="preview_ideas_title">Ideas para ti</string>
+    <string name="preview_ideas_hint">Toca las que te gusten en cada fila. Con ellas armamos outfits completos sobre tu foto.</string>
+    <string name="preview_row_upper_body">Camisas y playeras</string>
+    <string name="preview_row_lower_body">Pantalones</string>
+    <string name="preview_row_outerwear">Chamarras y sacos</string>
+    <string name="preview_slot_accessories">Accesorios</string>
+    <string name="preview_price_from">Desde</string>
+    <string name="preview_price_up_to">Hasta</string>
+    <string name="preview_comment_title">¿Algo que quieras ajustar?</string>
+    <string name="preview_comment_placeholder">Ej. algo más casual, sin colores tan fuertes…</string>
+    <string name="preview_send">Armar outfits con %1$d prendas</string>
+    <string name="preview_send_one">Armar outfits con 1 prenda</string>
+    <string name="preview_send_none">Elige las prendas que te gusten</string>
+    <string name="preview_send_comment">Enviar a tu estilista</string>
+    <string name="preview_send_error">No pudimos enviar tu selección. Intenta de nuevo.</string>
+    <string name="preview_open">Ver mis ideas</string>
+    <string name="preview_none">Ninguna me convence</string>
+    <string name="preview_none_comment">Ninguna de estas ideas me convence</string>
+
+    <string name="slot_upper_body">Arriba</string>
+    <string name="slot_outerwear">Encima</string>
+    <string name="slot_lower_body">Abajo</string>
+    <string name="slot_footwear">Calzado</string>
+    <string name="slot_accessory">Accesorio</string>
+</resources>

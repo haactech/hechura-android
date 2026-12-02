@@ -1,0 +1,40 @@
+package org.hechura.app.data
+
+import okhttp3.ResponseBody
+import org.hechura.app.model.ChatRequest
+import org.hechura.app.model.ChatResponse
+import org.hechura.app.model.LooksResponse
+import org.hechura.app.model.UploadResponse
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Path
+
+interface HechuraApi {
+    @GET("tester")
+    suspend fun verifyTester(
+        @Header("X-Invite-Code") code: String,
+    ): Response<ResponseBody>
+
+    @POST("session/{id}/chat")
+    suspend fun chat(
+        @Path(value = "id", encoded = true) sessionId: String,
+        @Body body: ChatRequest,
+    ): Response<ChatResponse>
+
+    @GET("session/{id}/looks")
+    suspend fun looks(
+        @Path(value = "id", encoded = true) sessionId: String,
+    ): Response<LooksResponse>
+
+    @Multipart
+    @POST("session/{id}/image")
+    suspend fun uploadImage(
+        @Path(value = "id", encoded = true) sessionId: String,
+        @Part image: okhttp3.MultipartBody.Part,
+    ): Response<UploadResponse>
+}

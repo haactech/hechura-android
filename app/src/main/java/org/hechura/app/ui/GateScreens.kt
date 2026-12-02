@@ -1,0 +1,429 @@
+package org.hechura.app.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.Settings
+import android.util.Size
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
+import kotlin.math.max
+import org.hechura.app.R
+import org.hechura.app.data.PhotoConsentStore
+import org.hechura.app.domain.InviteCode
+import org.hechura.app.ui.theme.HechuraColors
+import org.hechura.app.ui.theme.PrimaryButton
+import org.hechura.app.ui.theme.SecondaryButton
+import org.hechura.app.ui.theme.SectionLabel
+import org.hechura.app.ui.theme.TexturedBackground
+
+@Composable
+fun InviteScreen(
+    rejected: Boolean,
+    checking: Boolean,
+    error: String?,
+    onCodeChange: () -> Unit,
+    onSubmit: (code: String, consented: Boolean) -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+    var consented by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    TexturedBackground {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .imePadding()
+                .padding(horizontal = 20.dp, vertical = 32.dp),
+        ) {
+            Spacer(Modifier.heightIn(min = 32.dp))
+            Text("Hechura", color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 34.sp)
+            Text(
+                stringResource(R.string.invite_title),
+                color = HechuraColors.TextPrimary,
+                fontFamily = FontFamily.Serif,
+                fontSize = 22.sp,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            Text(
+                stringResource(R.string.invite_body),
+                color = HechuraColors.TextSecondary,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            SectionLabel(
+                stringResource(R.string.invite_field_label),
+                Modifier.padding(top = 32.dp, bottom = 8.dp),
+            )
+            TextField(
+                value = code,
+                onValueChange = { raw ->
+                    code = InviteCode.formatted(raw)
+                    onCodeChange()
+                },
+                singleLine = true,
+                placeholder = { Text("HECH-XXXX-XXXX", color = HechuraColors.TextTertiary) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 22.sp,
+                    color = HechuraColors.TextPrimary,
+                ),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = HechuraColors.Surface,
+                    unfocusedContainerColor = HechuraColors.Surface,
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    cursorColor = HechuraColors.Accent,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(
+                        1.dp,
+                        if (error == null && !rejected) HechuraColors.StrokeStrong else HechuraColors.Danger,
+                        RoundedCornerShape(8.dp),
+                    ),
+            )
+            val message = error ?: if (rejected) stringResource(R.string.invite_error_rejected) else null
+            if (message != null) {
+                Text(message, color = HechuraColors.Danger, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
+            ConsentToggle(consented) { consented = !consented }
+            Text(
+                stringResource(R.string.consent_read_notice),
+                color = HechuraColors.Accent,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .padding(top = 4.dp, bottom = 16.dp)
+                    .clickable { openUrl(context, PhotoConsentStore.NOTICE_URL) },
+            )
+            PrimaryButton(
+                text = stringResource(if (checking) R.string.invite_checking else R.string.invite_enter),
+                enabled = InviteCode.isComplete(code) && consented && !checking,
+                onClick = { onSubmit(code, consented) },
+            )
+            Text(
+                stringResource(R.string.invite_footnote),
+                color = HechuraColors.TextTertiary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun ConsentScreen(onAccept: (Boolean) -> Unit) {
+    var accepted by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    TexturedBackground {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 32.dp),
+        ) {
+            Spacer(Modifier.heightIn(min = 32.dp))
+            Text("Hechura", color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 34.sp)
+            Text(
+                stringResource(R.string.consent_title),
+                color = HechuraColors.TextPrimary,
+                fontFamily = FontFamily.Serif,
+                fontSize = 22.sp,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            Text(
+                stringResource(R.string.consent_body),
+                color = HechuraColors.TextSecondary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            ConsentToggle(accepted) { accepted = !accepted }
+            Text(
+                stringResource(R.string.consent_read_notice),
+                color = HechuraColors.Accent,
+                modifier = Modifier
+                    .padding(vertical = 8.dp)
+                    .clickable { openUrl(context, PhotoConsentStore.NOTICE_URL) },
+            )
+            PrimaryButton(
+                text = stringResource(R.string.consent_continue),
+                enabled = accepted,
+                onClick = { onAccept(true) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConsentToggle(checked: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable(onClick = onToggle)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier
+                .padding(end = 12.dp)
+                .size(22.dp)
+                .border(1.dp, if (checked) HechuraColors.Accent else HechuraColors.TextSecondary, RoundedCornerShape(4.dp))
+                .background(if (checked) HechuraColors.Accent else androidx.compose.ui.graphics.Color.Transparent),
+        )
+        Text(stringResource(R.string.consent_photo_label), color = HechuraColors.TextPrimary, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Boolean) {
+    val context = LocalContext.current
+    var granted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    LaunchedEffect(Unit) {
+        if (!granted) launcher.launch(Manifest.permission.CAMERA)
+    }
+    if (!granted) {
+        TexturedBackground {
+            Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    stringResource(R.string.camera_permission_title),
+                    color = HechuraColors.TextPrimary,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 28.sp,
+                )
+                Text(
+                    stringResource(R.string.camera_permission_message),
+                    color = HechuraColors.TextSecondary,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
+                )
+                PrimaryButton(
+                    text = stringResource(R.string.open_settings),
+                    onClick = {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        context.startActivity(intent)
+                    },
+                )
+            }
+        }
+        return
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(Size(1080, 1920), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                    )
+                    .build(),
+            )
+            .build()
+    }
+    Box(Modifier.fillMaxSize().background(HechuraColors.Bg)) {
+        AndroidView(
+            factory = { ctx ->
+                PreviewView(ctx).also { previewView ->
+                    val future = ProcessCameraProvider.getInstance(ctx)
+                    future.addListener(
+                        {
+                            val provider = future.get()
+                            val preview = Preview.Builder().build().also {
+                                it.surfaceProvider = previewView.surfaceProvider
+                            }
+                            runCatching {
+                                provider.unbindAll()
+                                provider.bindToLifecycle(
+                                    lifecycleOwner,
+                                    CameraSelector.DEFAULT_BACK_CAMERA,
+                                    preview,
+                                    imageCapture,
+                                )
+                            }
+                        },
+                        ContextCompat.getMainExecutor(ctx),
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .size(width = 220.dp, height = 420.dp)
+                .border(1.dp, HechuraColors.TextPrimary.copy(alpha = 0.55f), RoundedCornerShape(120.dp)),
+        )
+        Column(Modifier.align(Alignment.TopCenter).padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.no_person), color = HechuraColors.TextPrimary, fontSize = 18.sp)
+            Text(
+                stringResource(R.string.camera_hint),
+                color = HechuraColors.TextPrimary.copy(alpha = 0.8f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        if (showSaved) {
+            Text(
+                stringResource(R.string.shopping_view),
+                color = HechuraColors.TextPrimary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+                    .clickable(onClick = onSaved)
+                    .padding(8.dp),
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 36.dp)
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(HechuraColors.Accent)
+                .clickable {
+                    val file = File(context.cacheDir, "capture.jpg")
+                    val options = ImageCapture.OutputFileOptions.Builder(file).build()
+                    imageCapture.takePicture(
+                        options,
+                        ContextCompat.getMainExecutor(context),
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                val decoded = BitmapFactory.decodeFile(file.absolutePath)
+                                file.delete()
+                                if (decoded != null) onCapture(downscale(decoded))
+                            }
+
+                            override fun onError(exception: ImageCaptureException) = Unit
+                        },
+                    )
+                },
+        )
+    }
+}
+
+@Composable
+fun PhotoPreviewScreen(
+    photo: Bitmap,
+    uploading: Boolean,
+    error: String?,
+    hasUpload: Boolean,
+    onRetake: () -> Unit,
+    onUse: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(HechuraColors.Bg)) {
+        Image(
+            bitmap = photo.asImageBitmap(),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (error != null) {
+                Text(error, color = HechuraColors.TextPrimary, modifier = Modifier.fillMaxWidth())
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                SecondaryButton(text = stringResource(R.string.retake), onClick = onRetake, enabled = !uploading)
+                Box(Modifier.weight(1f)) {
+                    if (uploading) {
+                        CircularProgressIndicator(color = HechuraColors.OnAccent, modifier = Modifier.align(Alignment.Center))
+                    } else {
+                        PrimaryButton(
+                            text = stringResource(if (hasUpload) R.string.continue_session else R.string.analyze_outfit),
+                            onClick = onUse,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun downscale(bitmap: Bitmap, maxEdge: Int = 2000): Bitmap {
+    val edge = max(bitmap.width, bitmap.height)
+    if (edge <= maxEdge) return bitmap
+    val scale = maxEdge.toFloat() / edge
+    return Bitmap.createScaledBitmap(
+        bitmap,
+        (bitmap.width * scale).toInt().coerceAtLeast(1),
+        (bitmap.height * scale).toInt().coerceAtLeast(1),
+        true,
+    )
+}
+
+internal fun openUrl(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}

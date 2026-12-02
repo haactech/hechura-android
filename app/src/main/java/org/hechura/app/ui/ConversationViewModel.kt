@@ -1,0 +1,330 @@
+package org.hechura.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.hechura.app.HechuraApplication
+import org.hechura.app.R
+import org.hechura.app.data.SavedLooksStore
+import org.hechura.app.model.ChatOption
+import org.hechura.app.model.ChatRequest
+import org.hechura.app.model.ChatResponse
+import org.hechura.app.model.InputMode
+import org.hechura.app.model.LookItem
+import org.hechura.app.model.ShoppingItemDto
+import org.hechura.app.model.StoreDto
+import org.hechura.app.model.StyleDirectionDto
+import org.hechura.app.model.UIComponent
+import org.hechura.app.model.mergeLooks
+import org.hechura.app.model.savedLookFromLook
+import org.hechura.app.model.savedLookFromRecommendation
+
+enum class ConversationPhase {
+    LOADING_FIRST,
+    THINKING,
+    WAITING,
+    FINISHED,
+    ERROR,
+}
+
+enum class LookPhase {
+    HIDDEN,
+    TEASER,
+    READY,
+    VIEWING,
+}
+
+data class ConversationUiState(
+    val phase: ConversationPhase = ConversationPhase.LOADING_FIRST,
+    val message: String = "",
+    val turn: Int = 0,
+    val inputMode: InputMode = InputMode.NONE,
+    val options: List<ChatOption> = emptyList(),
+    val ui: List<UIComponent> = emptyList(),
+    val direction: StyleDirectionDto? = null,
+    val selectedIdeaIds: Set<String> = emptySet(),
+    val previewComment: String = "",
+    val showPreview: Boolean = false,
+    val isSendingSelection: Boolean = false,
+    val previewError: String? = null,
+    val errorMessage: String? = null,
+    val lookPhase: LookPhase = LookPhase.HIDDEN,
+    val looks: List<LookItem> = emptyList(),
+    val lookTimeout: String? = null,
+    val showLooks: Boolean = false,
+    val shoppingList: List<ShoppingItemDto> = emptyList(),
+    val stores: List<StoreDto> = emptyList(),
+    val savedTick: Int = 0,
+) {
+    val readyLooks: List<LookItem> get() = looks.filter { it.status == "ready" }
+}
+
+class ConversationViewModel(
+    app: Application,
+    private val sessionId: String,
+    private val imageUrl: String,
+) : AndroidViewModel(app) {
+    private val graph = (app as HechuraApplication).graph
+    private val savedLooks: SavedLooksStore = graph.savedLooks
+    private val _state = MutableStateFlow(ConversationUiState())
+    val state: StateFlow<ConversationUiState> = _state.asStateFlow()
+
+    private var pollingJob: Job? = null
+    private var didOpenLooks = false
+    private var started = false
+
+    fun start() {
+        if (started) return
+        started = true
+        send(ChatRequest(type = "image", imageUrl = imageUrl))
+    }
+
+    fun retry() {
+        pollingJob?.cancel()
+        pollingJob = null
+        didOpenLooks = false
+        _state.value = ConversationUiState()
+        send(ChatRequest(type = "image", imageUrl = imageUrl))
+    }
+
+    fun selectOption(option: ChatOption) {
+        send(ChatRequest(type = "button_response", optionId = option.id))
+    }
+
+    fun sendText(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        send(ChatRequest(type = "voice_response", transcript = trimmed))
+    }
+
+    fun sendUIAction(componentId: String, value: String) {
+        send(ChatRequest(type = "ui_action", componentId = componentId, value = value))
+    }
+
+    fun sendUIValues(values: Map<String, String>) {
+        if (values.isEmpty()) return
+        send(ChatRequest(type = "ui_action", values = values))
+    }
+
+    fun toggleIdea(id: String) {
+        _state.update { current ->
+            if (current.isSendingSelection) return@update current
+            val next = current.selectedIdeaIds.toMutableSet()
+            if (!next.add(id)) next.remove(id)
+            current.copy(selectedIdeaIds = next)
+        }
+    }
+
+    fun updateComment(value: String) {
+        _state.update { it.copy(previewComment = value) }
+    }
+
+    fun openPreview() {
+        if (_state.value.direction == null) return
+        _state.update { it.copy(showPreview = true) }
+    }
+
+    fun closePreview() {
+        _state.update { it.copy(showPreview = false) }
+    }
+
+    fun sendIdeaSelection(ids: List<String>? = null, comment: String? = null) {
+        val current = _state.value
+        val chosen = ids ?: current.direction?.ideas.orEmpty().map { it.id }
+            .filter { it in current.selectedIdeaIds }
+        val text = (comment ?: current.previewComment).trim()
+        if ((chosen.isEmpty() && text.isEmpty()) || current.isSendingSelection) return
+        send(
+            ChatRequest(
+                type = "idea_selection",
+                selectedIdeas = chosen.takeIf { it.isNotEmpty() },
+                text = text.takeIf { it.isNotEmpty() },
+            ),
+            selecting = true,
+        )
+    }
+
+    fun openLooks() {
+        didOpenLooks = true
+        _state.update { it.copy(showLooks = true, lookPhase = LookPhase.VIEWING) }
+    }
+
+    fun closeLooks() {
+        _state.update { current ->
+            val stillWorking = current.looks.any { it.status == "generating" || it.status == "pending" }
+            current.copy(
+                showLooks = false,
+                lookPhase = if (stillWorking) LookPhase.TEASER else LookPhase.READY,
+            )
+        }
+    }
+
+    fun isSaved(look: LookItem): Boolean = savedLooks.isSaved(sessionId, look.name)
+
+    fun saveLook(look: LookItem): Boolean {
+        if (look.status != "ready") return false
+        val current = _state.value
+        savedLooks.add(
+            savedLookFromLook(
+                sessionId = sessionId,
+                look = look,
+                shoppingList = current.shoppingList,
+                stores = current.stores,
+                originalImageUrl = imageUrl,
+            ),
+        )
+        _state.update { it.copy(savedTick = it.savedTick + 1) }
+        return true
+    }
+
+    private fun send(request: ChatRequest, selecting: Boolean = false) {
+        _state.update { current ->
+            val phase = if (current.phase == ConversationPhase.WAITING || selecting) {
+                ConversationPhase.THINKING
+            } else {
+                ConversationPhase.LOADING_FIRST
+            }
+            current.copy(phase = phase, isSendingSelection = selecting, previewError = null)
+        }
+        viewModelScope.launch {
+            try {
+                val response = graph.client.chat(sessionId, request)
+                apply(response)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val message = error.userFacing(
+                    getApplication(),
+                    if (selecting) R.string.preview_send_error else R.string.error_generic,
+                )
+                _state.update { current ->
+                    if (selecting) {
+                        current.copy(
+                            phase = ConversationPhase.WAITING,
+                            isSendingSelection = false,
+                            previewError = message,
+                            showPreview = true,
+                        )
+                    } else {
+                        current.copy(
+                            phase = ConversationPhase.ERROR,
+                            errorMessage = message,
+                            isSendingSelection = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun apply(response: ChatResponse) {
+        val preview = response.inputMode == InputMode.PREVIEW
+        if (response.isFinal && !response.shoppingList.isNullOrEmpty()) {
+            savedLooks.add(
+                savedLookFromRecommendation(
+                    sessionId = sessionId,
+                    summary = response.message,
+                    items = response.shoppingList,
+                    stores = response.stores.orEmpty(),
+                    totalMxn = response.totalMxn ?: 0.0,
+                    originalImageUrl = imageUrl,
+                    fallbackName = text(R.string.mylooks_default_plan_name),
+                ),
+            )
+        }
+        _state.update { current ->
+            current.copy(
+                phase = if (response.isFinal) ConversationPhase.FINISHED else ConversationPhase.WAITING,
+                message = response.message,
+                turn = response.turn,
+                inputMode = response.inputMode,
+                options = response.options.orEmpty(),
+                ui = response.ui.orEmpty(),
+                direction = if (preview) response.direction ?: StyleDirectionDto() else null,
+                showPreview = preview,
+                selectedIdeaIds = emptySet(),
+                previewComment = "",
+                isSendingSelection = false,
+                previewError = null,
+                shoppingList = response.shoppingList.orEmpty(),
+                stores = response.stores.orEmpty(),
+            )
+        }
+        if (response.isFinal && response.looksGenerating == true) {
+            startLookPolling()
+        }
+    }
+
+    private fun startLookPolling() {
+        if (pollingJob != null) return
+        _state.update { it.copy(lookPhase = LookPhase.TEASER, lookTimeout = null) }
+        pollingJob = viewModelScope.launch {
+            var interval = 4_000L
+            var elapsed = 0L
+            while (true) {
+                try {
+                    val response = graph.client.looks(sessionId)
+                    val items = mergeLooks(response)
+                    val ready = response.lookResults.count { it.status == "ready" }
+                    val allFailed = response.lookResults.all { it.status == "failed" }
+                    if (allFailed) {
+                        _state.update { it.copy(looks = items, lookPhase = LookPhase.HIDDEN, showLooks = false) }
+                        return@launch
+                    }
+                    var shouldOpen = false
+                    _state.update { current ->
+                        val next = if (ready > 0 && current.lookPhase == LookPhase.TEASER) {
+                            LookPhase.READY
+                        } else {
+                            current.lookPhase
+                        }
+                        if (ready > 0 && current.lookPhase == LookPhase.TEASER && !didOpenLooks) {
+                            shouldOpen = true
+                        }
+                        current.copy(looks = items, lookPhase = next)
+                    }
+                    if (shouldOpen) scheduleAutoOpen()
+                    interval = 4_000L
+                    if (response.allReady) return@launch
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    interval = 8_000L
+                }
+                elapsed += interval
+                val timeout = when {
+                    elapsed >= 60_000L -> text(R.string.looks_timeout_retry)
+                    elapsed >= 30_000L -> text(R.string.looks_timeout_slow)
+                    else -> null
+                }
+                if (timeout != null) _state.update { it.copy(lookTimeout = timeout) }
+                delay(interval)
+            }
+        }
+    }
+
+    private fun scheduleAutoOpen() {
+        viewModelScope.launch {
+            delay(3_000L)
+            val current = _state.value
+            if (!didOpenLooks && !current.showLooks && !current.showPreview && current.readyLooks.isNotEmpty()) {
+                openLooks()
+            }
+        }
+    }
+
+    private fun text(id: Int) = getApplication<Application>().getString(id)
+
+    override fun onCleared() {
+        pollingJob?.cancel()
+        super.onCleared()
+    }
+}

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English copy, ported from guaperrimo.ai/en.lproj. -->
+<resources>
+    <string name="app_name">Hechura</string>
+
+    <string name="invite_title">Enter your invite code</string>
+    <string name="invite_body">Hechura is in a closed test. Use the code we gave you; we only ask for it once.</string>
+    <string name="invite_field_label">Code</string>
+    <string name="invite_enter">Enter</string>
+    <string name="invite_checking">Checking…</string>
+    <string name="invite_footnote">No code? Ask the person who invited you.</string>
+    <string name="invite_error_invalid">That code does not exist. Check that it is complete, exactly as we gave it to you.</string>
+    <string name="invite_error_unreachable">We could not check it. Check your connection and try again.</string>
+    <string name="invite_error_rejected">Your code stopped working. Type it again or ask for a new one.</string>
+    <string name="limit_daily_sessions">You already used your 3 sessions for today. You can start another one tomorrow.</string>
+    <string name="limit_spending">We reached today\'s limit for the test. Try again tomorrow.</string>
+
+    <string name="consent_photo_label">I accept the privacy notice and that Hechura uses my full-body photo and its analysis to recommend what to wear.</string>
+    <string name="consent_read_notice">Read the privacy notice</string>
+    <string name="consent_title">Before your photo</string>
+    <string name="consent_body">To make recommendations we use a full-body photo of you: we read your colours and proportions, and show the looks on it. We need you to accept this once.</string>
+    <string name="consent_continue">Continue</string>
+
+    <string name="camera_permission_title">Camera Access</string>
+    <string name="camera_permission_message">Hechura needs camera access to capture photos of your outfit and analyze your style.</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="no_person">Step in front of the camera</string>
+    <string name="camera_hint">Phone at 105 cm · you at 120 cm</string>
+
+    <string name="retake">Retake</string>
+    <string name="analyze_outfit">Use this photo</string>
+    <string name="continue_session">Continue session</string>
+    <string name="upload_failed">We couldn\'t upload the photo. Check your connection and try again.</string>
+
+    <string name="session_title">Your stylist</string>
+    <string name="preview_close">Close</string>
+    <string name="thinking_first">Looking at your photo…</string>
+    <string name="thinking_next">Thinking…</string>
+    <string name="error_generic">Something went wrong. Try again.</string>
+    <string name="error_retry">Try again</string>
+
+    <string name="ui_continue">Continue</string>
+    <string name="ui_pick_choice">Pick an option to continue</string>
+    <string name="ui_avoid">Avoid</string>
+    <string name="ui_budget_format">%1$s of %2$s</string>
+    <string name="input_type_placeholder">Type your answer…</string>
+    <string name="voice_send">Send</string>
+
+    <string name="looks_preparing">Generating your looks…</string>
+    <string name="looks_first_ready">Your first look is ready!</string>
+    <string name="looks_all_ready">Your looks are ready</string>
+    <string name="looks_see_one">See me in this look</string>
+    <string name="looks_see_many">See me in my looks</string>
+    <string name="looks_timeout_slow">Taking longer than expected…</string>
+    <string name="looks_timeout_retry">Still working on it. You can check back later.</string>
+    <string name="looks_piece_no_product">No product found yet</string>
+    <string name="mirror_title">Your Style Mirror</string>
+    <string name="mirror_original">Original</string>
+    <string name="mirror_generating">Generating your look…</string>
+
+    <string name="shopping_view">My looks</string>
+    <string name="shopping_title">My looks</string>
+    <string name="shopping_empty">You have not saved any look yet. Tap the heart in the mirror and it will be here, with its pieces and nearby stores.</string>
+    <string name="shopping_total">Approximate total</string>
+    <string name="mylooks_save_label">Save to My looks</string>
+    <string name="mylooks_saved_label">Saved to My looks</string>
+    <string name="mylooks_saved_toast">Saved to My looks</string>
+    <string name="mylooks_default_plan_name">Your style plan</string>
+    <string name="mylooks_delete">Delete</string>
+
+    <string name="preview_title">Your style</string>
+    <string name="preview_palette">Your palette</string>
+    <string name="preview_avoid">Avoid</string>
+    <string name="preview_ideas_title">Ideas for you</string>
+    <string name="preview_ideas_hint">Tap the ones you like in each row. We build complete outfits on your photo with them.</string>
+    <string name="preview_row_upper_body">Shirts and tees</string>
+    <string name="preview_row_lower_body">Pants</string>
+    <string name="preview_row_outerwear">Jackets and blazers</string>
+    <string name="preview_slot_accessories">Accessories</string>
+    <string name="preview_price_from">From</string>
+    <string name="preview_price_up_to">Up to</string>
+    <string name="preview_comment_title">Anything you\'d like to change?</string>
+    <string name="preview_comment_placeholder">E.g. something more casual, softer colors…</string>
+    <string name="preview_send">Build outfits with %1$d garments</string>
+    <string name="preview_send_one">Build outfits with 1 garment</string>
+    <string name="preview_send_none">Pick the garments you like</string>
+    <string name="preview_send_comment">Send to your stylist</string>
+    <string name="preview_send_error">We couldn\'t send your picks. Try again.</string>
+    <string name="preview_open">See my ideas</string>
+    <string name="preview_none">None of these work for me</string>
+    <string name="preview_none_comment">None of these ideas work for me</string>
+
+    <string name="slot_upper_body">Top</string>
+    <string name="slot_outerwear">Layer</string>
+    <string name="slot_lower_body">Bottom</string>
+    <string name="slot_footwear">Shoes</string>
+    <string name="slot_accessory">Accessory</string>
+</resources>
