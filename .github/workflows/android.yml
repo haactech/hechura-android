@@ -18,11 +18,10 @@ jobs:
 
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install platform and build-tools
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        with:
+          # The legacy `tools` package is gone from sdkmanager, and it is the
+          # action default. Ask only for the packages this project compiles with.
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Assemble debug and run unit tests
         run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
