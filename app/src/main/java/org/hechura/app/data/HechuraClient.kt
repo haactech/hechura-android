@@ -8,6 +8,8 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.hechura.app.crash.CrashReporter
 import org.hechura.app.crash.NoOpCrashReporter
+import org.hechura.app.domain.AnalyticsBatch
+import org.hechura.app.domain.AnalyticsEvent
 import org.hechura.app.domain.InviteCode
 import org.hechura.app.domain.InviteOutcome
 import org.hechura.app.json.HechuraJson
@@ -93,6 +95,19 @@ class HechuraClient(
 
     suspend fun polls(sessionId: String): List<LookPoll> =
         call { api.polls(sessionId).unwrap().polls }
+
+    /**
+     * Returns the HTTP status. A transport failure is `-1` so the queue can
+     * retry. A 401 still clears the invite through the shared interceptor.
+     */
+    suspend fun postEvents(events: List<AnalyticsEvent>): Int = try {
+        api.events(AnalyticsBatch(events)).code()
+    } catch (error: IOException) {
+        -1
+    } catch (error: Exception) {
+        crashReporter.capture(error)
+        -1
+    }
 
     /**
      * `POST /tts` returns MPEG. A non-200 or a network failure is a null body

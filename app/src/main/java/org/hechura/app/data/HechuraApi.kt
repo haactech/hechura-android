@@ -3,6 +3,7 @@ package org.hechura.app.data
 import okhttp3.ResponseBody
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
+import org.hechura.app.domain.AnalyticsBatch
 import org.hechura.app.model.CreatePollRequest
 import org.hechura.app.model.LookPoll
 import org.hechura.app.model.LooksResponse
@@ -30,6 +31,9 @@ interface HechuraApi {
         @Path(value = "id", encoded = true) sessionId: String,
         @Body body: ChatRequest,
     ): Response<ChatResponse>
+
+    @POST("events")
+    suspend fun events(@Body body: AnalyticsBatch): Response<ResponseBody>
 
     @GET("session/{id}/looks")
     suspend fun looks(

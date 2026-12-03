@@ -1,13 +1,23 @@
 package org.hechura.app
 
 import android.content.Context
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import org.hechura.app.crash.NoOpCrashReporter
+import org.hechura.app.data.AnalyticsQueue
+import org.hechura.app.data.AnalyticsTracker
 import org.hechura.app.data.HechuraClient
+import org.hechura.app.data.InstallIdStore
+import org.hechura.app.data.TrackOnce
 import org.hechura.app.data.InviteCodeStore
 import org.hechura.app.data.PhotoConsentStore
 import org.hechura.app.data.SavedLooksStore
+import org.hechura.app.domain.AnalyticsContext
+import org.hechura.app.domain.AnalyticsSessionType
 
 class AppGraph(context: Context) {
     val crashReporter = NoOpCrashReporter
@@ -26,5 +36,21 @@ class AppGraph(context: Context) {
             unauthorized.tryEmit(Unit)
         },
         crashReporter = crashReporter,
+    )
+
+    private val installId = InstallIdStore(File(context.filesDir, "install_id.txt"))
+    val analytics = AnalyticsTracker(
+        queue = AnalyticsQueue(File(context.filesDir, "analytics_queue.json")),
+        once = TrackOnce(File(context.filesDir, "analytics_once.txt")),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        context = {
+            AnalyticsContext(
+                installId = installId.get(),
+                appVersion = BuildConfig.VERSION_NAME,
+                appBuild = BuildConfig.VERSION_CODE.toString(),
+                sessionType = if (BuildConfig.DEBUG) AnalyticsSessionType.INTERNAL else AnalyticsSessionType.PARTICIPANT,
+            )
+        },
+        post = { events -> client.postEvents(events) },
     )
 }

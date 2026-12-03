@@ -17,6 +17,8 @@ import org.hechura.app.data.EsMxSpeech
 import org.hechura.app.data.LocationService
 import org.hechura.app.data.SavedLooksStore
 import org.hechura.app.data.StylistVoice
+import org.hechura.app.domain.AnalyticsEventName
+import org.hechura.app.domain.AnalyticsResult
 import org.hechura.app.domain.LocationStart
 import org.hechura.app.domain.STT_FINAL_TIMEOUT_MS
 import org.hechura.app.domain.VoiceCapture
@@ -220,6 +222,15 @@ class ConversationViewModel(
 
     fun openLooks() {
         didOpenLooks = true
+        graph.analytics.trackOnce("looks:$sessionId") {
+            val first = _state.value.readyLooks.firstOrNull()
+            graph.analytics.track(
+                name = AnalyticsEventName.LOOK_VIEWED,
+                sessionId = sessionId,
+                flowId = sessionId,
+                generationId = first?.let { "$sessionId/${it.id}" },
+            )
+        }
         _state.update { it.copy(showLooks = true, lookPhase = LookPhase.VIEWING) }
     }
 
@@ -288,6 +299,13 @@ class ConversationViewModel(
             ),
         )
         _state.update { it.copy(savedTick = it.savedTick + 1) }
+        graph.analytics.track(
+            name = AnalyticsEventName.LOOK_SELECTED,
+            sessionId = sessionId,
+            flowId = sessionId,
+            generationId = "$sessionId/${look.id}",
+            result = AnalyticsResult.SELECTED,
+        )
         return true
     }
 
