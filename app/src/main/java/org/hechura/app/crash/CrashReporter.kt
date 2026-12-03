@@ -1,9 +1,8 @@
 package org.hechura.app.crash
 
 /**
- * Hook for a crash reporter. Sentry is intentionally not wired in the MVP:
- * do not commit a DSN. When it is added, read the DSN from BuildConfig or CI
- * and replace [NoOpCrashReporter] in [org.hechura.app.AppGraph].
+ * Crash reporting. A blank DSN keeps the no-op. The DSN comes from BuildConfig
+ * and is never stored in the repo.
  */
 interface CrashReporter {
     fun capture(error: Throwable, extras: Map<String, String> = emptyMap())
@@ -12,3 +11,7 @@ interface CrashReporter {
 object NoOpCrashReporter : CrashReporter {
     override fun capture(error: Throwable, extras: Map<String, String>) = Unit
 }
+
+/** Picks the reporter without loading Sentry when the DSN is blank. */
+fun crashReporterFor(dsn: String, enabled: () -> CrashReporter): CrashReporter =
+    if (dsn.isBlank()) NoOpCrashReporter else enabled()

@@ -7,7 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import org.hechura.app.crash.NoOpCrashReporter
+import org.hechura.app.crash.SentryCrashReporter
+import org.hechura.app.crash.crashReporterFor
 import org.hechura.app.data.AnalyticsQueue
 import org.hechura.app.data.AnalyticsTracker
 import org.hechura.app.data.HechuraClient
@@ -20,7 +21,7 @@ import org.hechura.app.domain.AnalyticsContext
 import org.hechura.app.domain.AnalyticsSessionType
 
 class AppGraph(context: Context) {
-    val crashReporter = NoOpCrashReporter
+    val crashReporter = crashReporterFor(BuildConfig.SENTRY_DSN) { SentryCrashReporter() }
     val inviteStore = InviteCodeStore(context)
     val consentStore = PhotoConsentStore(context)
     val savedLooks = SavedLooksStore(context.filesDir)

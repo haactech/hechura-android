@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.sentry.android.gradle")
 }
 
 val localProperties = Properties().apply {
@@ -19,6 +20,45 @@ fun debugApiBaseUrl(): String {
         ?: localProperties.getProperty("apiBaseUrl")
         ?: "https://api.hechura.org"
     return raw.trim().trimEnd('/')
+}
+
+/** Empty unless CI or local.properties supplies it. Never commit a DSN. */
+fun sentryDsn(): String {
+    val raw = System.getenv("SENTRY_DSN")
+        ?: (project.findProperty("sentryDsn") as String?)
+        ?: localProperties.getProperty("sentryDsn")
+        ?: ""
+    return raw.trim()
+}
+
+fun asBuildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN").orEmpty()
+val sentryOrg = System.getenv("SENTRY_ORG").orEmpty()
+val sentryProject = System.getenv("SENTRY_PROJECT").orEmpty()
+val uploadSentryMapping = sentryAuthToken.isNotBlank() && sentryOrg.isNotBlank() && sentryProject.isNotBlank()
+
+if (sentryAuthToken.isNotBlank() && !uploadSentryMapping) {
+    logger.lifecycle("Sentry mapping upload is off: SENTRY_ORG and SENTRY_PROJECT are required with the auth token.")
+}
+
+sentry {
+    org.set(sentryOrg.takeIf { it.isNotBlank() })
+    projectName.set(sentryProject.takeIf { it.isNotBlank() })
+    autoUploadProguardMapping.set(uploadSentryMapping)
+    uploadNativeSymbols.set(false)
+    autoUploadNativeSymbols.set(false)
+    includeSourceContext.set(false)
+    autoUploadSourceContext.set(false)
+    telemetry.set(false)
+    ignoredBuildTypes.set(setOf("debug"))
+    tracingInstrumentation {
+        enabled.set(false)
+    }
+    autoInstallation {
+        enabled.set(false)
+    }
 }
 
 android {
@@ -36,10 +76,12 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"${debugApiBaseUrl()}\"")
+            buildConfigField("String", "SENTRY_DSN", asBuildConfigString(sentryDsn()))
         }
         release {
             isMinifyEnabled = false
             buildConfigField("String", "API_BASE_URL", "\"https://api.hechura.org\"")
+            buildConfigField("String", "SENTRY_DSN", asBuildConfigString(sentryDsn()))
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -95,6 +137,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("io.sentry:sentry-android:8.67.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
