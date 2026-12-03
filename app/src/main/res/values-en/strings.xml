@@ -91,6 +91,12 @@
     <string name="mirror_title">Your Style Mirror</string>
     <string name="mirror_original">Original</string>
     <string name="mirror_generating">Generating your look…</string>
+    <string name="tryon_before">Before</string>
+    <string name="tryon_after">After</string>
+    <string name="tryon_mode_side">Side by side</string>
+    <string name="tryon_mode_slider">Slider</string>
+    <string name="tryon_done">Done</string>
+    <string name="mirror_compare">Compare</string>
 
     <string name="shopping_view">My looks</string>
     <string name="shopping_title">My looks</string>

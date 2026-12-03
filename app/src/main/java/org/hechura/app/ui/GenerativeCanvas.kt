@@ -46,6 +46,8 @@ import kotlin.math.roundToInt
 import org.hechura.app.R
 import org.hechura.app.domain.mxnAmount
 import org.hechura.app.domain.parseHexColor
+import org.hechura.app.domain.snapTape
+import org.hechura.app.domain.tapeFraction
 import org.hechura.app.model.BudgetBarComponent
 import org.hechura.app.model.PaletteComponent
 import org.hechura.app.model.ProductCardComponent
@@ -173,19 +175,21 @@ private fun CanvasSlider(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 28.sp,
             )
+            Tape(
+                fraction = tapeFraction(value, low, high),
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+            )
             Slider(
                 value = value.toFloat(),
                 onValueChange = { raw ->
-                    var next = raw.toDouble().coerceIn(low, high)
-                    if (step > 0) next = (next / step).roundToInt() * step
-                    value = next.coerceIn(low, high)
+                    value = snapTape(raw.toDouble(), low, high, step)
                 },
                 valueRange = low.toFloat()..high.toFloat(),
                 enabled = interactive,
                 colors = SliderDefaults.colors(
                     thumbColor = HechuraColors.Accent,
                     activeTrackColor = HechuraColors.Accent,
-                    inactiveTrackColor = HechuraColors.StrokeStrong,
+                    inactiveTrackColor = Color.Transparent,
                 ),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -356,20 +360,30 @@ private fun CanvasBudget(component: BudgetBarComponent) {
             fontWeight = FontWeight.SemiBold,
         )
         val budget = component.budgetMxn
-        if (budget != null && budget > 0) {
-            val fraction = (component.totalMxn / budget).toFloat().coerceIn(0f, 1f)
-            val ink = if (over) HechuraColors.Warning else HechuraColors.Accent
-            Canvas(Modifier.fillMaxWidth().height(20.dp)) {
-                drawLine(HechuraColors.StrokeStrong, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1f)
-                drawLine(ink, Offset(0f, size.height / 2), Offset(size.width * fraction, size.height / 2), 2f)
-                drawLine(
-                    ink,
-                    Offset(size.width * fraction, size.height / 2 - 7f),
-                    Offset(size.width * fraction, size.height / 2 + 7f),
-                    2f,
+            if (budget != null && budget > 0) {
+                Tape(
+                    fraction = tapeFraction(component.totalMxn, 0.0, budget),
+                    ink = if (over) HechuraColors.Warning else HechuraColors.Accent,
+                    modifier = Modifier.fillMaxWidth().height(28.dp),
                 )
             }
+    }
+}
+
+@Composable
+private fun Tape(fraction: Float, modifier: Modifier = Modifier, ink: Color = HechuraColors.Accent) {
+    Canvas(modifier) {
+        val y = size.height * 0.45f
+        val clamped = fraction.coerceIn(0f, 1f)
+        drawLine(HechuraColors.StrokeStrong, Offset(0f, y), Offset(size.width, y), 1f)
+        val ticks = 40
+        for (i in 0..ticks) {
+            val x = size.width * i / ticks
+            val h = if (i % 5 == 0) 10f else 5f
+            drawLine(HechuraColors.StrokeStrong, Offset(x, y), Offset(x, y + h), 1f)
         }
+        drawLine(ink, Offset(0f, y), Offset(size.width * clamped, y), 2f)
+        drawCircle(ink, radius = 8f, center = Offset(size.width * clamped, y))
     }
 }
 
