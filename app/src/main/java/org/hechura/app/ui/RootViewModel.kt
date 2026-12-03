@@ -15,6 +15,9 @@ import org.hechura.app.HechuraApplication
 import org.hechura.app.R
 import org.hechura.app.data.HechuraException
 import org.hechura.app.data.OnboardingStore
+import org.hechura.app.domain.AnalyticsEventName
+import org.hechura.app.domain.AnalyticsResult
+import org.hechura.app.domain.AnalyticsStep
 import org.hechura.app.domain.InviteCode
 import org.hechura.app.domain.onboardingStartPage
 import org.hechura.app.domain.InviteOutcome
@@ -141,8 +144,27 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
                 val response = graph.client.uploadImage(id, jpeg)
                 sessionId = response.sessionId
                 imageUrl = response.url
+                graph.analytics.trackOnce("session:${response.sessionId}") {
+                    graph.analytics.track(
+                        name = AnalyticsEventName.SESSION_STARTED,
+                        sessionId = response.sessionId,
+                        flowId = response.sessionId,
+                    )
+                }
+                graph.analytics.track(
+                    name = AnalyticsEventName.STEP_COMPLETED,
+                    sessionId = response.sessionId,
+                    flowId = response.sessionId,
+                    step = AnalyticsStep.PHOTO_UPLOAD,
+                    result = AnalyticsResult.SUCCESS,
+                )
                 route = Route.Chat
             } catch (error: Exception) {
+                graph.analytics.track(
+                    name = AnalyticsEventName.STEP_COMPLETED,
+                    step = AnalyticsStep.PHOTO_UPLOAD,
+                    result = AnalyticsResult.ERROR,
+                )
                 uploadError = error.userFacing(getApplication(), R.string.upload_failed)
             } finally {
                 uploading = false
