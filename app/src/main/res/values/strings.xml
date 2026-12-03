@@ -97,6 +97,19 @@
     <string name="tryon_mode_slider">Deslizar</string>
     <string name="tryon_done">Listo</string>
     <string name="mirror_compare">Comparar</string>
+    <string name="poll_ask_button">Pedir opinión</string>
+    <string name="poll_title">Pedir opinión</string>
+    <string name="poll_intro">Manda dos looks a alguien de confianza y que te diga con cuál te ves mejor. Solo los ve quien tenga el link, y deja de funcionar en 3 días.</string>
+    <string name="poll_pick_two">Elige dos looks</string>
+    <string name="poll_create">Crear link para compartir</string>
+    <string name="poll_creating">Creando link…</string>
+    <string name="poll_share">Compartir link</string>
+    <string name="poll_share_message">¿Con cuál me veo mejor? Ayúdame a escoger, toma 10 segundos:</string>
+    <string name="poll_results">Lo que opinan</string>
+    <string name="poll_votes">%1$d votos</string>
+    <string name="poll_no_votes">Todavía nadie vota. Los votos aparecen aquí en cuanto llegan.</string>
+    <string name="poll_error_create">No pudimos crear el link. Intenta de nuevo.</string>
+    <string name="poll_error_limit">Ya creaste 5 links en esta sesión.</string>
 
     <string name="shopping_view">Mis looks</string>
     <string name="shopping_title">Mis looks</string>

@@ -13,6 +13,8 @@ import org.hechura.app.domain.InviteOutcome
 import org.hechura.app.json.HechuraJson
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
+import org.hechura.app.model.CreatePollRequest
+import org.hechura.app.model.LookPoll
 import org.hechura.app.model.LooksResponse
 import org.hechura.app.model.TtsRequest
 import org.hechura.app.model.UploadResponse
@@ -85,6 +87,12 @@ class HechuraClient(
 
     suspend fun looks(sessionId: String): LooksResponse =
         call { api.looks(sessionId).unwrap() }
+
+    suspend fun createPoll(sessionId: String, lookIds: List<String>): LookPoll =
+        call { api.createPoll(sessionId, CreatePollRequest(lookIds)).unwrap() }
+
+    suspend fun polls(sessionId: String): List<LookPoll> =
+        call { api.polls(sessionId).unwrap().polls }
 
     /**
      * `POST /tts` returns MPEG. A non-200 or a network failure is a null body

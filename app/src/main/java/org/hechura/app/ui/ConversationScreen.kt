@@ -219,6 +219,18 @@ fun ConversationScreen(
                 isSaved = { look -> viewModel.isSaved(look) },
                 onSave = viewModel::saveLook,
                 onClose = viewModel::closeLooks,
+                onAsk = if (state.readyLooks.size >= 2) viewModel::openAsk else null,
+            )
+        }
+        if (state.showAsk) {
+            AskPollScreen(
+                looks = state.readyLooks,
+                polls = state.polls,
+                error = state.pollError,
+                creating = state.isCreatingPoll,
+                onCreate = viewModel::createPoll,
+                onRefresh = viewModel::refreshPolls,
+                onClose = viewModel::closeAsk,
             )
         }
         if (toast != null) {
@@ -413,6 +425,15 @@ private fun FinishedPane(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (hasLooks) LookIndicator(state, viewModel::openLooks)
+                state.shoppingList.take(4).forEach { item ->
+                    val price = item.products.firstOrNull()?.let { " · $${it.price.toInt()} ${it.currency}" }.orEmpty()
+                    Text(
+                        item.displayDescription + price,
+                        color = HechuraColors.TextSecondary,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                    )
+                }
                 if (state.shoppingList.isNotEmpty()) {
                     if (hasLooks) {
                         SecondaryButton(text = stringResource(R.string.shopping_view), onClick = onSaved, modifier = Modifier.fillMaxWidth())

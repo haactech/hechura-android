@@ -97,6 +97,19 @@
     <string name="tryon_mode_slider">Slider</string>
     <string name="tryon_done">Done</string>
     <string name="mirror_compare">Compare</string>
+    <string name="poll_ask_button">Ask for opinions</string>
+    <string name="poll_title">Ask for opinions</string>
+    <string name="poll_intro">Send two looks to someone you trust and let them tell you which one suits you better. Only people with the link can see them, and it stops working in 3 days.</string>
+    <string name="poll_pick_two">Pick two looks</string>
+    <string name="poll_create">Create a link to share</string>
+    <string name="poll_creating">Creating link…</string>
+    <string name="poll_share">Share link</string>
+    <string name="poll_share_message">Which one looks better on me? Help me choose, it takes 10 seconds:</string>
+    <string name="poll_results">What they think</string>
+    <string name="poll_votes">%1$d votes</string>
+    <string name="poll_no_votes">No votes yet. They show up here as soon as they arrive.</string>
+    <string name="poll_error_create">We couldn\'t create the link. Try again.</string>
+    <string name="poll_error_limit">You already created 5 links in this session.</string>
 
     <string name="shopping_view">My looks</string>
     <string name="shopping_title">My looks</string>
