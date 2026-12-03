@@ -2,7 +2,7 @@
 
 Cliente Android del estilista de Hechura. Es el MVP nativo en Kotlin y Jetpack Compose, portado del comportamiento, los contratos y los tokens de la app iOS (`guaperrimo.ai`, rama `main`).
 
-El paquete es `org.hechura.app`. `minSdk` 26, `targetSdk` 35. Una sola actividad, MVVM (ViewModels + servicios) y Retrofit con kotlinx.serialization en `snake_case`.
+El paquete es `org.hechura.app`. `minSdk` 26, `targetSdk` 36. Una sola actividad, MVVM (ViewModels + servicios) y Retrofit con kotlinx.serialization en `snake_case`. La ficha de Play está en `PLAY_STORE.md`.
 
 ## Qué incluye este MVP
 
@@ -21,13 +21,13 @@ La URL base es `https://api.hechura.org`. En debug se puede cambiar sin tocar c�
 apiBaseUrl=http://10.0.2.2:8080
 ```
 
-Eso solo afecta al `BuildConfig.API_BASE_URL` de debug. Release sigue apuntando a producción. No hay secretos en el repo. Sentry queda como `CrashReporter` / `NoOpCrashReporter` en `AppGraph`: el DSN, cuando exista, tiene que entrar por BuildConfig o por CI, no hardcodeado.
+Eso solo afecta al `BuildConfig.API_BASE_URL` de debug. Release sigue apuntando a producción. No hay secretos en el repo. Sentry se inicializa solo si `SENTRY_DSN` (o `sentryDsn` en `local.properties`) trae un valor; si no, sigue el reporter vacío.
 
 El tema oscuro sale de `DesignSystem/Tokens.swift` y de `docs/design-system.md` (obsidiana, hueso, cognac, latón, nopal; serif para títulos, mono para números). Las cadenas por defecto son es-MX (`res/values`); inglés está en `res/values-en`.
 
 ## Cómo correrlo
 
-Hace falta JDK 17 o 21 y el Android SDK (platform 35 y build-tools 35). `ANDROID_HOME` tiene que apuntar al SDK.
+Hace falta JDK 17 o 21 y el Android SDK (platform 36 y build-tools 36.0.0). `ANDROID_HOME` tiene que apuntar al SDK.
 
 ```bash
 ./gradlew assembleDebug
