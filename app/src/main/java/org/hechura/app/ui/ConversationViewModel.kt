@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.hechura.app.HechuraApplication
 import org.hechura.app.R
+import org.hechura.app.data.LocationService
 import org.hechura.app.data.SavedLooksStore
+import org.hechura.app.domain.LocationStart
+import org.hechura.app.domain.locationStart
 import org.hechura.app.model.ChatOption
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
@@ -28,6 +31,7 @@ import org.hechura.app.model.savedLookFromLook
 import org.hechura.app.model.savedLookFromRecommendation
 
 enum class ConversationPhase {
+    LOCATION_CONSENT,
     LOADING_FIRST,
     THINKING,
     WAITING,
@@ -63,6 +67,7 @@ data class ConversationUiState(
     val shoppingList: List<ShoppingItemDto> = emptyList(),
     val stores: List<StoreDto> = emptyList(),
     val savedTick: Int = 0,
+    val locationLabel: String? = null,
 ) {
     val readyLooks: List<LookItem> get() = looks.filter { it.status == "ready" }
 }
@@ -74,6 +79,7 @@ class ConversationViewModel(
 ) : AndroidViewModel(app) {
     private val graph = (app as HechuraApplication).graph
     private val savedLooks: SavedLooksStore = graph.savedLooks
+    private val location = LocationService(app)
     private val _state = MutableStateFlow(ConversationUiState())
     val state: StateFlow<ConversationUiState> = _state.asStateFlow()
 
@@ -84,7 +90,7 @@ class ConversationViewModel(
     fun start() {
         if (started) return
         started = true
-        send(ChatRequest(type = "image", imageUrl = imageUrl))
+        begin()
     }
 
     fun retry() {
@@ -92,7 +98,46 @@ class ConversationViewModel(
         pollingJob = null
         didOpenLooks = false
         _state.value = ConversationUiState()
+        begin()
+    }
+
+    /** Our screen was accepted. The system dialog's result decides the fix. */
+    fun onLocationPermissionResult(granted: Boolean) {
+        location.markAsked()
+        viewModelScope.launch {
+            _state.update { it.copy(phase = ConversationPhase.LOADING_FIRST) }
+            if (granted) awaitFix()
+            send(ChatRequest(type = "image", imageUrl = imageUrl))
+        }
+    }
+
+    /** Without a device location the server asks for the area in the conversation. */
+    fun skipLocation() {
         send(ChatRequest(type = "image", imageUrl = imageUrl))
+    }
+
+    private fun begin() {
+        when (locationStart(location.canAsk(), location.isAuthorized())) {
+            LocationStart.CONSENT -> _state.update { it.copy(phase = ConversationPhase.LOCATION_CONSENT) }
+            LocationStart.FIX_THEN_CHAT -> {
+                _state.update { it.copy(phase = ConversationPhase.LOADING_FIRST) }
+                viewModelScope.launch {
+                    awaitFix()
+                    send(ChatRequest(type = "image", imageUrl = imageUrl))
+                }
+            }
+            LocationStart.CHAT_ONLY -> send(ChatRequest(type = "image", imageUrl = imageUrl))
+        }
+    }
+
+    private suspend fun awaitFix() {
+        val fix = location.requestFix() ?: return
+        _state.update { it.copy(locationLabel = fix.label) }
+        viewModelScope.launch {
+            val labeled = location.fillLabel(fix)
+            val label = labeled?.label ?: return@launch
+            _state.update { it.copy(locationLabel = label) }
+        }
     }
 
     fun selectOption(option: ChatOption) {
@@ -186,6 +231,7 @@ class ConversationViewModel(
     }
 
     private fun send(request: ChatRequest, selecting: Boolean = false) {
+        val located = request.copy(location = location.fix ?: request.location)
         _state.update { current ->
             val phase = if (current.phase == ConversationPhase.WAITING || selecting) {
                 ConversationPhase.THINKING
@@ -196,7 +242,7 @@ class ConversationViewModel(
         }
         viewModelScope.launch {
             try {
-                val response = graph.client.chat(sessionId, request)
+                val response = graph.client.chat(sessionId, located)
                 apply(response)
             } catch (error: CancellationException) {
                 throw error

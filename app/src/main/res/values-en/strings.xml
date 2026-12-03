@@ -26,6 +26,26 @@
     <string name="open_settings">Open Settings</string>
     <string name="no_person">Step in front of the camera</string>
     <string name="camera_hint">Phone at 105 cm · you at 120 cm</string>
+    <string name="camera_help">How to take the photo</string>
+
+    <string name="onb_skip">Skip</string>
+    <string name="onb_next">Next</string>
+    <string name="onb_open_camera">Open the camera</string>
+    <string name="onb_page_of">Page %1$d of %2$d</string>
+    <string name="onb1_title">Look good without knowing fashion</string>
+    <string name="onb1_body">From one photo, your advisor reads which colors and cuts suit you and builds an outfit with real garments from stores near you, within your budget.</string>
+    <string name="onb1_step_photo">Your photo</string>
+    <string name="onb1_step_palette">Your palette</string>
+    <string name="onb1_step_outfit">Your outfit</string>
+    <string name="onb2_title">Prop the phone and step back</string>
+    <string name="onb2_body">Put it on a table or shelf at waist height. Stand four feet away, facing it, in good light.</string>
+    <string name="onb3_title">The camera shoots by itself</string>
+    <string name="onb3_body">Fit inside the silhouette. When you are in position it turns green and counts three seconds. Nothing to tap.</string>
+
+    <string name="location_consent_title">Shop near you?</string>
+    <string name="location_consent_body">With your location the stylist recommends pieces you can go see today, in stores a few steps away. We only use it during this session.</string>
+    <string name="location_allow">Use my location</string>
+    <string name="location_skip">Not now</string>
 
     <string name="retake">Retake</string>
     <string name="analyze_outfit">Use this photo</string>

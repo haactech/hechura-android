@@ -22,15 +22,20 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
             onSubmit = viewModel::submitInvite,
         )
         Route.Consent -> ConsentScreen { viewModel.acceptConsent() }
+        is Route.Onboarding -> OnboardingScreen(
+            startPage = route.startPage,
+            onFinish = viewModel::finishOnboarding,
+        )
         Route.Camera -> CameraScreen(
             onCapture = viewModel::onPhoto,
             onSaved = viewModel::openSaved,
             showSaved = saved.isNotEmpty(),
+            onHelp = viewModel::openHelp,
         )
         Route.Preview -> {
             val photo = viewModel.photo
             if (photo == null) {
-                CameraScreen(viewModel::onPhoto, viewModel::openSaved, saved.isNotEmpty())
+                CameraScreen(viewModel::onPhoto, viewModel::openSaved, saved.isNotEmpty(), viewModel::openHelp)
             } else {
                 PhotoPreviewScreen(
                     photo = photo,
@@ -54,7 +59,7 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
                     onSaved = viewModel::openSaved,
                 )
             } else {
-                CameraScreen(viewModel::onPhoto, viewModel::openSaved, saved.isNotEmpty())
+                CameraScreen(viewModel::onPhoto, viewModel::openSaved, saved.isNotEmpty(), viewModel::openHelp)
             }
         }
         Route.Saved -> SavedLooksScreen(

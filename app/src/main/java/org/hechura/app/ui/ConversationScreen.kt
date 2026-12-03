@@ -1,6 +1,9 @@
 package org.hechura.app.ui
 
+import android.Manifest
 import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,6 +98,9 @@ fun ConversationScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        viewModel.onLocationPermissionResult(result.values.any { it })
+    }
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.savedTick) {
         if (state.savedTick > 0) {
@@ -112,17 +118,33 @@ fun ConversationScreen(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
                 }
-                Text(
-                    stringResource(R.string.session_title),
-                    modifier = Modifier.weight(1f),
-                    color = HechuraColors.TextPrimary,
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 20.sp,
-                    textAlign = TextAlign.Center,
-                )
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(R.string.session_title),
+                        color = HechuraColors.TextPrimary,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 20.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    val label = state.locationLabel
+                    if (!label.isNullOrBlank()) {
+                        Text(label, color = HechuraColors.TextTertiary, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
                 Box(Modifier.padding(12.dp))
             }
             when (state.phase) {
+                ConversationPhase.LOCATION_CONSENT -> LocationConsentPane(
+                    photo = photo,
+                    imageUrl = imageUrl,
+                    onAllow = {
+                        locationPermission.launch(
+                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                        )
+                    },
+                    onSkip = viewModel::skipLocation,
+                    modifier = Modifier.weight(1f),
+                )
                 ConversationPhase.LOADING_FIRST -> ThinkingIndicator(stringResource(R.string.thinking_first), Modifier.weight(1f))
                 ConversationPhase.ERROR -> ErrorPane(state.errorMessage.orEmpty(), viewModel::retry, Modifier.weight(1f))
                 ConversationPhase.FINISHED -> FinishedPane(state, viewModel, onSaved, Modifier.weight(1f))
@@ -349,6 +371,44 @@ private fun LookIndicator(state: ConversationUiState, onOpen: () -> Unit) {
         PrimaryButton(
             text = stringResource(if (ready > 1) R.string.looks_see_many else R.string.looks_see_one),
             onClick = onOpen,
+        )
+    }
+}
+
+@Composable
+private fun LocationConsentPane(
+    photo: Bitmap?,
+    imageUrl: String,
+    onAllow: () -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (photo != null || imageUrl.isNotBlank()) {
+            PhotoThumb(photo, imageUrl, Modifier.padding(bottom = 24.dp).height(180.dp))
+        }
+        Text(
+            stringResource(R.string.location_consent_title),
+            color = HechuraColors.TextPrimary,
+            fontFamily = FontFamily.Serif,
+            fontSize = 22.sp,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(R.string.location_consent_body),
+            color = HechuraColors.TextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
+        )
+        PrimaryButton(text = stringResource(R.string.location_allow), onClick = onAllow)
+        SecondaryButton(
+            text = stringResource(R.string.location_skip),
+            onClick = onSkip,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
     }
 }

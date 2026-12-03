@@ -233,7 +233,7 @@ private fun ConsentToggle(checked: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Boolean) {
+fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Boolean, onHelp: () -> Unit) {
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(
@@ -336,11 +336,24 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
                 stringResource(R.string.shopping_view),
                 color = HechuraColors.TextPrimary,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.TopStart)
                     .padding(16.dp)
                     .clickable(onClick = onSaved)
                     .padding(8.dp),
             )
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(HechuraColors.Bg.copy(alpha = 0.6f))
+                .border(1.dp, HechuraColors.StrokeStrong, CircleShape)
+                .clickable(onClick = onHelp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("?", color = HechuraColors.TextPrimary, fontSize = 20.sp)
         }
         Box(
             Modifier
