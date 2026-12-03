@@ -10,13 +10,10 @@ import android.provider.Settings
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,9 +40,16 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import org.hechura.app.domain.CaptureCountdown
+import org.hechura.app.domain.CountdownSignal
+import org.hechura.app.domain.PoseTracker
+import org.hechura.app.domain.PositioningState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +66,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import org.hechura.app.R
 import org.hechura.app.data.PhotoConsentStore
@@ -276,6 +281,12 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    val tracker = remember { PoseTracker() }
+    val countdown = remember { CaptureCountdown() }
+    var pose by remember { mutableStateOf<PositioningState>(PositioningState.NoPerson) }
+    var displacement by remember { mutableFloatStateOf(0f) }
+    var counting by remember { mutableStateOf(false) }
+    var countLabel by remember { mutableIntStateOf(0) }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -288,49 +299,77 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
             )
             .build()
     }
+    fun syncCountdown() {
+        counting = countdown.active
+        countLabel = countdown.remaining
+    }
+    fun capture() {
+        val file = File(context.cacheDir, "capture.jpg")
+        val options = ImageCapture.OutputFileOptions.Builder(file).build()
+        imageCapture.takePicture(
+            options,
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    val decoded = BitmapFactory.decodeFile(file.absolutePath)
+                    file.delete()
+                    if (decoded != null) onCapture(downscale(decoded))
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    countdown.reset()
+                    syncCountdown()
+                }
+            },
+        )
+    }
+    LaunchedEffect(pose) {
+        when (countdown.onState(pose)) {
+            CountdownSignal.STARTED, CountdownSignal.CANCELLED -> syncCountdown()
+            else -> Unit
+        }
+    }
+    LaunchedEffect(counting) {
+        if (!counting) return@LaunchedEffect
+        while (countdown.active) {
+            delay(1_000)
+            if (countdown.tick() == CountdownSignal.FIRE) {
+                syncCountdown()
+                capture()
+                return@LaunchedEffect
+            }
+            syncCountdown()
+        }
+    }
+    LaunchedEffect(displacement) {
+        if (countdown.onDisplacement(displacement) == CountdownSignal.CANCELLED) syncCountdown()
+    }
     Box(Modifier.fillMaxSize().background(HechuraColors.Bg)) {
+        val poseUpdates = remember { AtomicBoolean(true) }
         AndroidView(
             factory = { ctx ->
                 PreviewView(ctx).also { previewView ->
-                    val future = ProcessCameraProvider.getInstance(ctx)
-                    future.addListener(
-                        {
-                            val provider = future.get()
-                            val preview = Preview.Builder().build().also {
-                                it.surfaceProvider = previewView.surfaceProvider
-                            }
-                            runCatching {
-                                provider.unbindAll()
-                                provider.bindToLifecycle(
-                                    lifecycleOwner,
-                                    CameraSelector.DEFAULT_BACK_CAMERA,
-                                    preview,
-                                    imageCapture,
-                                )
-                            }
+                    bindPoseCamera(
+                        context = ctx,
+                        previewView = previewView,
+                        lifecycleOwner = lifecycleOwner,
+                        imageCapture = imageCapture,
+                        onFrame = { sample ->
+                            if (!poseUpdates.get()) return@bindPoseCamera
+                            tracker.onCameraFrame(sample)
+                            pose = tracker.confirmed
+                            displacement = tracker.displacement
                         },
-                        ContextCompat.getMainExecutor(ctx),
                     )
                 }
             },
             modifier = Modifier.fillMaxSize(),
+            onRelease = { view ->
+                poseUpdates.set(false)
+                (view.tag as? () -> Unit)?.invoke()
+            },
         )
-        Box(
-            Modifier
-                .align(Alignment.Center)
-                .size(width = 220.dp, height = 420.dp)
-                .border(1.dp, HechuraColors.TextPrimary.copy(alpha = 0.55f), RoundedCornerShape(120.dp)),
-        )
-        Column(Modifier.align(Alignment.TopCenter).padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.no_person), color = HechuraColors.TextPrimary, fontSize = 18.sp)
-            Text(
-                stringResource(R.string.camera_hint),
-                color = HechuraColors.TextPrimary.copy(alpha = 0.8f),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+        CameraGuideOverlay(state = pose, countdownActive = counting)
         if (showSaved) {
             Text(
                 stringResource(R.string.shopping_view),
@@ -359,27 +398,22 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 36.dp)
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(HechuraColors.Accent)
-                .clickable {
-                    val file = File(context.cacheDir, "capture.jpg")
-                    val options = ImageCapture.OutputFileOptions.Builder(file).build()
-                    imageCapture.takePicture(
-                        options,
-                        ContextCompat.getMainExecutor(context),
-                        object : ImageCapture.OnImageSavedCallback {
-                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                                val decoded = BitmapFactory.decodeFile(file.absolutePath)
-                                file.delete()
-                                if (decoded != null) onCapture(downscale(decoded))
-                            }
-
-                            override fun onError(exception: ImageCaptureException) = Unit
-                        },
-                    )
-                },
-        )
+                .size(82.dp)
+                .border(4.dp, if (counting) HechuraColors.Success else HechuraColors.TextPrimary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (counting) {
+                Text("$countLabel", color = HechuraColors.TextPrimary, fontSize = 32.sp)
+            } else {
+                Box(
+                    Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(HechuraColors.TextPrimary)
+                        .clickable { capture() },
+                )
+            }
+        }
     }
 }
 
