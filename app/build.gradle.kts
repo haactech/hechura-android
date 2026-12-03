@@ -85,6 +85,57 @@ if (!signRelease) {
     logger.lifecycle("Upload signing secrets are incomplete; the release bundle will be unsigned.")
 }
 
+/**
+ * Local builds and ordinary CI stay on versionCode 1 / versionName 0.1.0.
+ * A Play publish sets HECHURA_VERSION_CODE (github.run_number + 1, so at
+ * least 2) and HECHURA_VERSION_NAME. -PhechuraVersionCode / -PhechuraVersionName
+ * do the same thing for a local bundle and still do not upload it.
+ */
+fun firstNonBlank(vararg values: String?): String? =
+    values.firstOrNull { !it.isNullOrBlank() }?.trim()
+
+fun playVersionCode(): Int {
+    val raw = firstNonBlank(
+        System.getenv("HECHURA_VERSION_CODE"),
+        project.findProperty("hechuraVersionCode") as String?,
+    ) ?: return 1
+    val code = raw.toIntOrNull()
+    require(code != null && code >= 1) {
+        "versionCode must be a positive integer, got '$raw'."
+    }
+    return code
+}
+
+fun playVersionName(): String {
+    val raw = firstNonBlank(
+        System.getenv("HECHURA_VERSION_NAME"),
+        project.findProperty("hechuraVersionName") as String?,
+    ) ?: return "0.1.0"
+    require(!raw.contains('\n') && !raw.contains('\r') && raw.length <= 50) {
+        "versionName must be a single line of at most 50 characters."
+    }
+    return raw
+}
+
+val hechuraVersionCode = playVersionCode()
+val hechuraVersionName = playVersionName()
+val publishNativeSymbols = System.getenv("HECHURA_NATIVE_DEBUG_SYMBOLS") == "true"
+val hechuraNdkVersion = (project.findProperty("hechuraNdkVersion") as String?)?.trim().orEmpty()
+
+if (publishNativeSymbols && hechuraVersionCode <= 1) {
+    error(
+        "A Play publish needs versionCode above 1 because versionCode 1 is already on the internal track. " +
+            "Got $hechuraVersionCode.",
+    )
+}
+if (publishNativeSymbols && hechuraNdkVersion.isEmpty()) {
+    error("gradle.properties must set hechuraNdkVersion when HECHURA_NATIVE_DEBUG_SYMBOLS=true.")
+}
+
+logger.lifecycle(
+    "Hechura versionCode=$hechuraVersionCode versionName=$hechuraVersionName nativeDebugSymbols=$publishNativeSymbols",
+)
+
 sentry {
     org.set(sentryOrg.takeIf { it.isNotBlank() })
     projectName.set(sentryProject.takeIf { it.isNotBlank() })
@@ -108,12 +159,16 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
+    if (publishNativeSymbols) {
+        ndkVersion = hechuraNdkVersion
+    }
+
     defaultConfig {
         applicationId = "org.hechura.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = hechuraVersionCode
+        versionName = hechuraVersionName
     }
 
     signingConfigs {
@@ -144,6 +199,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // SYMBOL_TABLE is what Play can apply to native tombstones. The
+            // .so files ship inside dependencies and are usually already
+            // stripped of file and line info, so FULL would not add it.
+            // Omitted unless this is a Play publish: the task needs the NDK.
+            if (publishNativeSymbols) {
+                ndk {
+                    debugSymbolLevel = "SYMBOL_TABLE"
+                }
+            }
         }
     }
 

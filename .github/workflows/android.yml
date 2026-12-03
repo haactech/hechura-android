@@ -3,12 +3,30 @@ name: android
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "versionName en Play (opcional). Vacío usa 0.1.<versionCode>."
+        required: false
+        type: string
+
+# A tag push or a manual run is the only thing that publishes. Those runs
+# share one queue so two releases cannot upload at the same time. Every other
+# run keeps its own group and stays parallel with the rest of CI.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) && 'play-internal' || format('ci-{0}-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: false
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check Play version resolution
+        run: |
+          bash scripts/resolve-play-version.test.sh
+          bash scripts/collect-native-debug-symbols.test.sh
 
       - uses: actions/setup-java@v4
         with:
@@ -28,8 +46,35 @@ jobs:
 
   release:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      version_name: ${{ steps.version.outputs.version_name }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve Play version
+        id: version
+        env:
+          HECHURA_VERSION_NAME_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.version_name || '' }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp)
+          bash scripts/resolve-play-version.sh >"$tmp"
+          while IFS= read -r line || [ -n "$line" ]; do
+            [ -z "$line" ] && continue
+            key=${line%%=*}
+            case "$key" in
+              publish|version_code|version_name) ;;
+              *)
+                echo "Unexpected version resolver output: $line" >&2
+                exit 1
+                ;;
+            esac
+            printf '%s\n' "$line" >>"$GITHUB_OUTPUT"
+          done <"$tmp"
+          echo "Play version:"
+          cat "$tmp"
 
       - uses: actions/setup-java@v4
         with:
@@ -44,6 +89,7 @@ jobs:
 
       # Decode the upload keystore when the secret exists. A missing secret
       # must not fail the job: Gradle then builds an unsigned bundle.
+      # A publish is the exception, checked in the next step.
       - name: Decode upload keystore
         id: keystore
         env:
@@ -61,17 +107,49 @@ jobs:
             rm -f "$file"
           fi
 
+      - name: Require the upload keystore when publishing
+        if: steps.version.outputs.publish == 'true' && steps.keystore.outputs.file == ''
+        run: |
+          echo "A Play publish needs HECHURA_UPLOAD_KEYSTORE_BASE64, HECHURA_UPLOAD_KEYSTORE_PASSWORD, HECHURA_UPLOAD_KEY_ALIAS, and HECHURA_UPLOAD_KEY_PASSWORD."
+          exit 1
+
+      - name: Install the NDK used for native debug symbols
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^hechuraNdkVersion=//p' gradle.properties)
+          if [ -z "$version" ]; then
+            echo "gradle.properties is missing hechuraNdkVersion."
+            exit 1
+          fi
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "ndk;${version}"
+
       - name: Bundle release
         env:
           HECHURA_UPLOAD_KEYSTORE_FILE: ${{ steps.keystore.outputs.file }}
           HECHURA_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.HECHURA_UPLOAD_KEYSTORE_PASSWORD }}
           HECHURA_UPLOAD_KEY_ALIAS: ${{ secrets.HECHURA_UPLOAD_KEY_ALIAS }}
           HECHURA_UPLOAD_KEY_PASSWORD: ${{ secrets.HECHURA_UPLOAD_KEY_PASSWORD }}
+          HECHURA_VERSION_CODE: ${{ steps.version.outputs.publish == 'true' && steps.version.outputs.version_code || '' }}
+          HECHURA_VERSION_NAME: ${{ steps.version.outputs.publish == 'true' && steps.version.outputs.version_name || '' }}
+          HECHURA_NATIVE_DEBUG_SYMBOLS: ${{ steps.version.outputs.publish == 'true' && 'true' || '' }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
         run: ./gradlew bundleRelease --stacktrace
+
+      - name: Collect native debug symbols
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          bash scripts/collect-native-debug-symbols.sh app/build dist/native-debug-symbols.zip
+          aab=$(echo app/build/outputs/bundle/release/*.aab)
+          if ! unzip -l "$aab" | grep -q 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/'; then
+            echo "The release bundle does not contain native debug symbols."
+            exit 1
+          fi
 
       - name: Upload release bundle
         uses: actions/upload-artifact@v4
@@ -86,3 +164,91 @@ jobs:
           name: r8-mapping
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
+
+      - name: Upload native debug symbols
+        if: steps.version.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-debug-symbols
+          path: dist/native-debug-symbols.zip
+          if-no-files-found: error
+
+  # Fork pull requests never get here. The resolver returns publish=true only
+  # for a v<digit> tag push or workflow_dispatch in haactech/hechura-android,
+  # and a fork pull_request run does not receive PLAY_SERVICE_ACCOUNT_JSON.
+  publish:
+    needs: [check, release]
+    if: ${{ success() && github.repository == 'haactech/hechura-android' && needs.release.outputs.publish == 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-aab
+          path: dist/aab
+
+      - name: Download R8 mapping
+        uses: actions/download-artifact@v4
+        with:
+          name: r8-mapping
+          path: dist/mapping
+
+      - name: Download native debug symbols
+        uses: actions/download-artifact@v4
+        with:
+          name: native-debug-symbols
+          path: dist/symbols
+
+      - name: Check the signed bundle, mapping, and symbols
+        id: files
+        run: |
+          set -euo pipefail
+          mapfile -t aabs < <(find dist/aab -type f -name '*.aab' | sort)
+          mapfile -t maps < <(find dist/mapping -type f -name 'mapping.txt' | sort)
+          mapfile -t syms < <(find dist/symbols -type f -name 'native-debug-symbols.zip' | sort)
+          if [ "${#aabs[@]}" -ne 1 ] || [ "${#maps[@]}" -ne 1 ] || [ "${#syms[@]}" -ne 1 ]; then
+            echo "Expected one AAB, one mapping.txt, and one native-debug-symbols.zip."
+            find dist -type f -print
+            exit 1
+          fi
+          if ! unzip -l "${aabs[0]}" | grep -E -q 'META-INF/.*\.(SF|RSA|EC)$'; then
+            echo "The AAB is unsigned. Publishing needs the HECHURA_UPLOAD_* secrets."
+            exit 1
+          fi
+          if ! unzip -t "${syms[0]}" >/dev/null; then
+            echo "native-debug-symbols.zip is not a valid zip."
+            exit 1
+          fi
+          if ! unzip -Z1 "${syms[0]}" | grep -q .; then
+            echo "native-debug-symbols.zip is empty."
+            exit 1
+          fi
+          {
+            echo "aab=${aabs[0]}"
+            echo "mapping=${maps[0]}"
+            echo "symbols=${syms[0]}"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Require the Play service account
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLAY_SERVICE_ACCOUNT_JSON}" ]; then
+            echo "PLAY_SERVICE_ACCOUNT_JSON is empty. The internal track was not updated."
+            exit 1
+          fi
+
+      - name: Upload to the Play internal track
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: org.hechura.app
+          releaseFiles: ${{ steps.files.outputs.aab }}
+          tracks: internal
+          status: completed
+          releaseName: ${{ needs.release.outputs.version_name }}
+          mappingFile: ${{ steps.files.outputs.mapping }}
+          debugSymbols: ${{ steps.files.outputs.symbols }}

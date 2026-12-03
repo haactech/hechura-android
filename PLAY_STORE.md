@@ -1,6 +1,6 @@
 # Hechura en Google Play
 
-Ficha para la pista interna o cerrada. Este repositorio arma el Android App Bundle y el mapping de R8. No publica en Play: ese paso lo agrega otra persona, con `PLAY_SERVICE_ACCOUNT_JSON`.
+Ficha para la pista interna. Este repositorio arma el Android App Bundle, el mapping de R8 y, cuando se publica, los símbolos nativos. El job `publish` los sube a la pista `internal` con estado `completed`. Eso solo corre al crear un tag `v*` (por ejemplo `v0.2.0`) o al lanzar el workflow `android` a mano. Un push normal, un pull request y un pull request de un fork no publican.
 
 ## Requisito de target API
 
@@ -51,24 +51,91 @@ Gradle lee estas variables. En GitHub Actions son secrets del mismo nombre:
 | `HECHURA_UPLOAD_KEY_ALIAS` | Alias de la clave de subida. |
 | `HECHURA_UPLOAD_KEY_PASSWORD` | Contraseña de esa clave. |
 
-Si falta cualquiera, o si el base64 no se puede decodificar, `bundleRelease` sigue y produce un AAB sin firmar. El job no falla.
+Si falta cualquiera, o si el base64 no se puede decodificar, `bundleRelease` sigue y produce un AAB sin firmar. El job no falla. En una publicación (tag o ejecución manual) sí falla: Play no acepta un AAB sin la clave de subida.
 
-El job `release` sube dos artefactos: el AAB (`app/build/outputs/bundle/release/*.aab`) y el mapping de R8 (`app/build/outputs/mapping/release/mapping.txt`). No hay un paso que suba el bundle a Play.
+El job `release` sube el AAB (`app/build/outputs/bundle/release/*.aab`) y el mapping de R8 (`app/build/outputs/mapping/release/mapping.txt`) en cada corrida. En una publicación también sube `native-debug-symbols.zip`. El job `publish` los manda a Play.
 
-`PLAY_SERVICE_ACCOUNT_JSON` no lo usa este workflow. Quien publique después lo necesita para la API de Play Console.
+## Publicar en la pista interna
+
+Hace falta que `check` y `release` terminen bien. `publish` usa [r0adkll/upload-google-play@v1](https://github.com/r0adkll/upload-google-play) con `tracks: internal` y `status: completed`. No hay fracción de usuarios: `completed` llega a todos los testers de esa pista. La cuenta de servicio solo puede publicar en pistas de prueba de esta app.
+
+La primera subida, hecha a mano, es `versionCode` 1 y `versionName` `0.1.0`, con Play App Signing (clave generada por Google). Play rechaza otro archivo cuyo `versionCode` no sea mayor.
+
+### Cómo se numera
+
+En local y en CI normal (push o pull request) el binario sigue en `versionCode` 1 y `versionName` `0.1.0`. Compilar no pide secretos.
+
+En una publicación el `versionCode` es `github.run_number + 1`. `run_number` cuenta cada corrida de `.github/workflows/android.yml`: pushes, pull requests y publicaciones. El `+ 1` deja el primer valor posible en 2, por encima del 1 que ya está en la pista. Una corrida nueva siempre saca un código mayor que una publicación anterior de este workflow. Reejecutar la misma corrida reutiliza el código; si la primera sí llegó a Play, la segunda la rechaza. Para otro código hace falta un tag nuevo u otra ejecución manual.
+
+El `versionName` es lo que ve el tester:
+
+| Disparo | versionName |
+| --- | --- |
+| Tag `v0.2.0` | `0.2.0` (se quita una sola `v` inicial) |
+| Tag `v1.2.3-rc.1` | `1.2.3-rc.1` |
+| Ejecución manual con el input `version_name` | ese texto |
+| Ejecución manual sin input | `0.1.<versionCode>` |
+
+El tag tiene que ser `v` seguida de un dígito (`v0.2.0`, `v1`). `vanilla` o `V0.2.0` no publican. El nombre mide entre 1 y 50 caracteres y solo usa letras, dígitos, `.`, `+`, `_` y `-`.
+
+`versionCode` y `versionName` no van atados. El tag `v0.2.0` puede salir con `versionCode` 41 si esa corrida es la número 40.
+
+Para armar un bundle con otro número en local, sin publicarlo:
+
+```bash
+./gradlew bundleRelease -PhechuraVersionCode=42 -PhechuraVersionName=0.2.0
+```
+
+Sin esas propiedades, y sin `HECHURA_VERSION_CODE` / `HECHURA_VERSION_NAME`, el default sigue en 1 / `0.1.0`.
+
+### Con un tag
+
+En el commit que se quiere publicar, en `haactech/hechura-android` (un fork no tiene los secrets y el job no se habilita):
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Eso corre `check`, `release` y `publish`. El AAB de esa corrida lleva el `versionCode` de arriba y el `versionName` del tag.
+
+### A mano
+
+En GitHub: Actions → `android` → Run workflow. Elige la rama. Si quieres un `versionName` distinto de `0.1.<versionCode>`, llénalo. Run workflow. Misma secuencia de jobs. Hace falta permiso de escritura en este repositorio.
+
+Dos publicaciones no suben a la vez: el workflow las encola. El `versionCode` sigue el número de la corrida.
+
+No subas en paralelo, desde Android Studio o la consola, un `versionCode` más alto que el de la próxima corrida. Play se queda con el mayor, y la corrida de CI quedaría por debajo y sería rechazada.
+
+### Qué se sube
+
+- El AAB firmado con la clave de subida.
+- `mapping.txt` de R8, para las trazas ofuscadas.
+- `native-debug-symbols.zip`, para las trazas nativas. El release de una publicación pone `ndk.debugSymbolLevel` en `SYMBOL_TABLE` e instala el NDK `27.0.12077973` (el default de Android Gradle Plugin 8.13, `hechuraNdkVersion` en `gradle.properties`). Ese NDK solo se instala al publicar: un `bundleRelease` sin él sigue terminando, y el AAB de CI normal no lleva símbolos. Con el NDK, AGP mete los `.sym` en el AAB en `BUNDLE-METADATA/com.android.tools.build.debugsymbols/<abi>/`. Play los lee del bundle. El workflow además zipea esos `.sym` y el action los manda como `debugSymbols`. No hace falta el `native-debug-symbols.zip` que AGP solo escribe para un APK. CameraX, Graphics Path y Sentry ya vienen sin metadata nativa: Gradle avisa `native debug metadata has already been stripped`. ML Kit Pose sí deja `libxeno_native.so.sym` (unos 15–20 MB por ABI, metadata que no se instala en el teléfono). Play solo simboliza esa librería.
+
+`HECHURA_NATIVE_DEBUG_SYMBOLS=true` enciende ese `debugSymbolLevel` y exige `versionCode` mayor que 1. El workflow lo exporta solo al publicar.
+
+### Secrets
+
+Ningún secreto ni el keystore se commitean. El DSN de Sentry, si está definido, sí queda dentro del binario; la clave de Play no.
+
+| Secret | Quién lo lee | Uso |
+| --- | --- | --- |
+| `HECHURA_UPLOAD_KEYSTORE_BASE64` | `release` | Keystore de subida, en base64. CI lo decodifica a `$RUNNER_TEMP/hechura-upload.keystore`. |
+| `HECHURA_UPLOAD_KEYSTORE_PASSWORD` | `release` | Contraseña del keystore. |
+| `HECHURA_UPLOAD_KEY_ALIAS` | `release` | Alias de la clave de subida. |
+| `HECHURA_UPLOAD_KEY_PASSWORD` | `release` | Contraseña de esa clave. |
+| `PLAY_SERVICE_ACCOUNT_JSON` | `publish` | JSON de la cuenta de servicio, con permiso de publicar en pistas de prueba de `org.hechura.app`. El action lo recibe como `serviceAccountJsonPlainText`. |
+| `SENTRY_DSN` | `release` | Se hornea en `BuildConfig`. Vacío = la app no inicializa Sentry. |
+| `SENTRY_AUTH_TOKEN` | `release` | Con los dos de abajo, sube el mapping de R8 a Sentry durante el build. |
+| `SENTRY_ORG` | `release` | Organización de Sentry. |
+| `SENTRY_PROJECT` | `release` | Proyecto de Sentry. |
+
+Sin el token de Sentry el build igual termina. El artefacto `r8-mapping` se guarda en GitHub y, en una publicación, también va a Play.
 
 ## Sentry, aparte de Play
 
-Opcional, y no bloquea el bundle:
-
-| Secret | Uso |
-| --- | --- |
-| `SENTRY_DSN` | Se hornea en `BuildConfig` del binario. Vacío = la app no inicializa Sentry. |
-| `SENTRY_AUTH_TOKEN` | Junto con los dos de abajo, sube el mapping de R8 a Sentry durante el build. |
-| `SENTRY_ORG` | Organización de Sentry. |
-| `SENTRY_PROJECT` | Proyecto de Sentry. |
-
-Sin el token, la subida del mapping no corre y el build igual termina. El artefacto `r8-mapping` se guarda en GitHub de todas formas.
+Opcional, y no bloquea el bundle. Los cuatro secrets están en la tabla de arriba. Sin `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` y `SENTRY_PROJECT` juntos, la subida del mapping a Sentry no corre y el build igual termina.
 
 ## Data safety
 
@@ -85,4 +152,4 @@ No hay cuenta de Play para el usuario final: el acceso de la pista es el código
 
 ## Pista
 
-Internal o closed testing. Quien no tenga código de invitación no pasa de la puerta, aunque instale el APK. Los looks de una votación solo los ve quien tenga el link, y el link deja de servir a los 3 días.
+El workflow publica en internal testing. Closed testing sigue siendo un paso de consola, si más adelante hace falta. Quien no tenga código de invitación no pasa de la puerta, aunque instale el APK. Los looks de una votación solo los ve quien tenga el link, y el link deja de servir a los 3 días.
