@@ -38,7 +38,7 @@ El APK de debug queda en `app/build/outputs/apk/debug/`. En Android Studio: abri
 
 Los tests de unidad cubren el decode tolerante de looks, el catálogo de UI generativa, el preview de estilo, el encoding de los turnos de chat, el multipart de la foto, el formato del código, la persistencia local de looks, el arranque del onboarding y la decisión de ubicación (incluido el tope de 6 s). No hace falta un emulador para eso.
 
-CI (`.github/workflows/android.yml`) corre `assembleDebug` y los tests de unidad en cada push y pull request.
+CI (`.github/workflows/android.yml`) corre `assembleDebug` y los tests de unidad en cada push y pull request. Publicar en la pista interna de Play es otro paso: un tag `v*` o Run workflow. El procedimiento está en `PLAY_STORE.md`.
 
 ## Qué falta para la paridad con iOS
 

@@ -24,6 +24,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Hechura"
         android:enableOnBackInvokedCallback="true">
+        <!-- The SDK's ContentProvider runs before Application.onCreate and
+             calls Sentry.init with no DSN, which kills every release process.
+             Startup stays in HechuraApplication, and only when a DSN is set. -->
+        <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
