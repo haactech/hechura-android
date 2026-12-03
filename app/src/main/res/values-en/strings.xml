@@ -25,6 +25,12 @@
     <string name="camera_permission_message">Hechura needs camera access to capture photos of your outfit and analyze your style.</string>
     <string name="open_settings">Open Settings</string>
     <string name="no_person">Step in front of the camera</string>
+    <string name="too_far">Move a bit closer</string>
+    <string name="too_close">Step back a little</string>
+    <string name="move_right">Move to the right</string>
+    <string name="move_left">Move to the left</string>
+    <string name="stay_still">Stay still…</string>
+    <string name="hold_still">Hold still…</string>
     <string name="camera_hint">Phone at 105 cm · you at 120 cm</string>
     <string name="camera_help">How to take the photo</string>
 

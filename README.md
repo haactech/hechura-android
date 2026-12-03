@@ -8,7 +8,7 @@ El paquete es `org.hechura.app`. `minSdk` 26, `targetSdk` 35. Una sola actividad
 
 1. **Código de invitación.** Formato `HECH-XXXX-XXXX`. Se valida con `GET /tester` y el header `X-Invite-Code`. Si el backend responde 200, el código queda en `EncryptedSharedPreferences` (Keystore) y se manda en cada request. Un 401 en cualquier otra ruta borra el código y regresa a la puerta. Un 429 cuyo cuerpo menciona `daily session limit` o `spending limit` muestra el mismo texto que iOS.
 2. **Consentimiento de la foto.** Hay que aceptar el aviso (`https://hechura.org/privacidad/`, versión `2026-12-02`) antes de abrir la cámara. Si el aviso cambia de versión, se vuelve a preguntar.
-3. **Foto.** Captura manual con CameraX (cámara trasera, guía de encuadre simple, sin disparo automático) y subida `POST /session/{id}/image` como JPEG multipart (`image` / `outfit.jpg`). El `session_id` lo genera el cliente, igual que en iOS, y la conversación usa el id que devuelve el servidor.
+3. **Foto.** Cámara trasera con CameraX. ML Kit Pose lee el encuadre (hombros, cadera, cuello estimado, centro y quietud) y, cuando la pose se confirma quieta, cuenta 3 segundos y dispara. El botón manual sigue ahí. La subida es `POST /session/{id}/image` como JPEG multipart (`image` / `outfit.jpg`). El `session_id` lo genera el cliente, igual que en iOS, y la conversación usa el id que devuelve el servidor.
 4. **Chat.** `POST /session/{id}/chat` con los turnos `image`, `button_response`, `ui_action` e `idea_selection`. Se pintan los componentes de `ui` (texto, chips, slider, paleta, pasos, tarjeta de producto, barra de presupuesto) y el estado de “pensando”. Si el turno pide voz, se puede escribir: el texto sale como `voice_response`, que es el mismo camino que la respuesta escrita en iOS. No hay STT ni TTS.
 5. **Looks.** Cuando el turno final trae `looks_generating`, se hace polling de `GET /session/{id}/looks` cada 4 s (8 s si falla). El decode tolera looks a medias (`pieces` ausente). Se pueden guardar en el teléfono (`saved_looks.json`), con el mismo criterio que `SavedLooksStore`: el más nuevo primero, y un look de la misma sesión y el mismo nombre reemplaza al anterior conservando lo ya comprado.
 6. **Onboarding.** Tres páginas la primera vez, antes de la cámara. El botón de ayuda de la cámara las reabre en la página de colocación.
@@ -43,7 +43,6 @@ CI (`.github/workflows/android.yml`) corre `assembleDebug` y los tests de unidad
 ## Qué falta para la paridad con iOS
 
 - Voz: reconocimiento y síntesis (el texto escrito ya puede continuar un turno `voice`).
-- Encuadraje con detección de pose y disparo automático. El onboarding ya explica ese disparo; la cámara sigue siendo manual.
 - Analítica y Sentry.
 - Encuestas de dos looks, lista de compras completa y canvas generativo avanzado (cinta métrica dibujada como en iOS; aquí el slider y el total usan el control del sistema con los mismos tokens).
 - Espejo con comparación antes/después, tiendas cercanas y “cómo llegar”.

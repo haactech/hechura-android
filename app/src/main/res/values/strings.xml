@@ -25,6 +25,12 @@
     <string name="camera_permission_message">Hechura necesita acceso a tu cámara para capturar fotos de tu outfit y analizar tu estilo.</string>
     <string name="open_settings">Abrir Ajustes</string>
     <string name="no_person">Colócate frente a la cámara</string>
+    <string name="too_far">Acércate un poco</string>
+    <string name="too_close">Aléjate un poco</string>
+    <string name="move_right">Muévete a la derecha</string>
+    <string name="move_left">Muévete a la izquierda</string>
+    <string name="stay_still">Quédate quieto…</string>
+    <string name="hold_still">No te muevas…</string>
     <string name="camera_hint">Teléfono a 105 cm · tú a 120 cm</string>
     <string name="camera_help">Cómo tomar la foto</string>
 
