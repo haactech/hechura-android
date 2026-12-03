@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
 import org.hechura.app.HechuraApplication
 import org.hechura.app.R
 import org.hechura.app.data.HechuraException
+import org.hechura.app.data.OnboardingStore
 import org.hechura.app.domain.InviteCode
+import org.hechura.app.domain.onboardingStartPage
 import org.hechura.app.domain.InviteOutcome
 import org.hechura.app.model.SavedLook
 
@@ -22,6 +24,7 @@ sealed interface Route {
     data object Loading : Route
     data class Invite(val rejected: Boolean) : Route
     data object Consent : Route
+    data class Onboarding(val startPage: Int, val fromHelp: Boolean) : Route
     data object Camera : Route
     data object Preview : Route
     data object Chat : Route
@@ -30,6 +33,7 @@ sealed interface Route {
 
 class RootViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = (app as HechuraApplication).graph
+    private val onboarding = OnboardingStore(app)
     val savedLooks: StateFlow<List<SavedLook>> = graph.savedLooks.looks
 
     var route by mutableStateOf<Route>(Route.Loading)
@@ -54,7 +58,7 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         route = when {
-            graph.inviteStore.current() != null && graph.consentStore.isGiven() -> Route.Camera
+            graph.inviteStore.current() != null && graph.consentStore.isGiven() -> cameraOrOnboarding()
             graph.inviteStore.current() != null -> Route.Consent
             else -> Route.Invite(rejected = false)
         }
@@ -76,7 +80,7 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
                 InviteOutcome.VALID -> {
                     graph.inviteStore.save(raw)
                     graph.consentStore.give()
-                    route = Route.Camera
+                    route = cameraOrOnboarding()
                 }
                 InviteOutcome.INVALID -> inviteError = text(R.string.invite_error_invalid)
                 InviteOutcome.UNREACHABLE -> inviteError = text(R.string.invite_error_unreachable)
@@ -91,8 +95,20 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
 
     fun acceptConsent() {
         graph.consentStore.give()
+        route = cameraOrOnboarding()
+    }
+
+    fun openHelp() {
+        route = Route.Onboarding(onboardingStartPage(fromHelp = true), fromHelp = true)
+    }
+
+    fun finishOnboarding() {
+        onboarding.markSeen()
         route = Route.Camera
     }
+
+    private fun cameraOrOnboarding(): Route =
+        if (onboarding.hasSeen()) Route.Camera else Route.Onboarding(onboardingStartPage(fromHelp = false), fromHelp = false)
 
     fun onPhoto(bitmap: Bitmap) {
         photo = bitmap

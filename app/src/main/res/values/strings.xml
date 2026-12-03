@@ -26,6 +26,26 @@
     <string name="open_settings">Abrir Ajustes</string>
     <string name="no_person">Colócate frente a la cámara</string>
     <string name="camera_hint">Teléfono a 105 cm · tú a 120 cm</string>
+    <string name="camera_help">Cómo tomar la foto</string>
+
+    <string name="onb_skip">Saltar</string>
+    <string name="onb_next">Siguiente</string>
+    <string name="onb_open_camera">Abrir la cámara</string>
+    <string name="onb_page_of">Página %1$d de %2$d</string>
+    <string name="onb1_title">Verte bien sin saber de moda</string>
+    <string name="onb1_body">Con una foto, tu asesor lee qué colores y cortes te favorecen y arma un outfit con prendas reales de tiendas cerca de ti, dentro de tu presupuesto.</string>
+    <string name="onb1_step_photo">Tu foto</string>
+    <string name="onb1_step_palette">Tu paleta</string>
+    <string name="onb1_step_outfit">Tu outfit</string>
+    <string name="onb2_title">Apoya el teléfono y aléjate</string>
+    <string name="onb2_body">Ponlo en una mesa o repisa, a la altura de la cintura. Párate a un metro y veinte, de frente, con buena luz.</string>
+    <string name="onb3_title">La cámara dispara sola</string>
+    <string name="onb3_body">Encuádrate en la silueta. Cuando estés en posición se pone verde y cuenta tres segundos. No tienes que tocar nada.</string>
+
+    <string name="location_consent_title">¿Buscamos tiendas cerca de ti?</string>
+    <string name="location_consent_body">Con tu ubicación, el estilista te recomienda prendas que puedes ir a ver hoy, en tiendas a unos pasos. Solo la usamos durante esta sesión.</string>
+    <string name="location_allow">Usar mi ubicación</string>
+    <string name="location_skip">Ahora no</string>
 
     <string name="retake">Repetir</string>
     <string name="analyze_outfit">Usar esta foto</string>
