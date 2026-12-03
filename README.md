@@ -1,1 +1,56 @@
-# hechura-android
+# Hechura Android
+
+Cliente Android del estilista de Hechura. Es el MVP nativo en Kotlin y Jetpack Compose, portado del comportamiento, los contratos y los tokens de la app iOS (`guaperrimo.ai`, rama `main`).
+
+El paquete es `org.hechura.app`. `minSdk` 26, `targetSdk` 35. Una sola actividad, MVVM (ViewModels + servicios) y Retrofit con kotlinx.serialization en `snake_case`.
+
+## Qué incluye este MVP
+
+1. **Código de invitación.** Formato `HECH-XXXX-XXXX`. Se valida con `GET /tester` y el header `X-Invite-Code`. Si el backend responde 200, el código queda en `EncryptedSharedPreferences` (Keystore) y se manda en cada request. Un 401 en cualquier otra ruta borra el código y regresa a la puerta. Un 429 cuyo cuerpo menciona `daily session limit` o `spending limit` muestra el mismo texto que iOS.
+2. **Consentimiento de la foto.** Hay que aceptar el aviso (`https://hechura.org/privacidad/`, versión `2026-12-02`) antes de abrir la cámara. Si el aviso cambia de versión, se vuelve a preguntar.
+3. **Foto.** Captura manual con CameraX (cámara trasera, guía de encuadre simple, sin disparo automático) y subida `POST /session/{id}/image` como JPEG multipart (`image` / `outfit.jpg`). El `session_id` lo genera el cliente, igual que en iOS, y la conversación usa el id que devuelve el servidor.
+4. **Chat.** `POST /session/{id}/chat` con los turnos `image`, `button_response`, `ui_action` e `idea_selection`. Se pintan los componentes de `ui` (texto, chips, slider, paleta, pasos, tarjeta de producto, barra de presupuesto) y el estado de “pensando”. Si el turno pide voz, se puede escribir: el texto sale como `voice_response`, que es el mismo camino que la respuesta escrita en iOS. No hay STT ni TTS.
+5. **Looks.** Cuando el turno final trae `looks_generating`, se hace polling de `GET /session/{id}/looks` cada 4 s (8 s si falla). El decode tolera looks a medias (`pieces` ausente). Se pueden guardar en el teléfono (`saved_looks.json`), con el mismo criterio que `SavedLooksStore`: el más nuevo primero, y un look de la misma sesión y el mismo nombre reemplaza al anterior conservando lo ya comprado.
+
+La URL base es `https://api.hechura.org`. En debug se puede cambiar sin tocar código:
+
+```properties
+# local.properties (no se commitea) o -PapiBaseUrl=…
+apiBaseUrl=http://10.0.2.2:8080
+```
+
+Eso solo afecta al `BuildConfig.API_BASE_URL` de debug. Release sigue apuntando a producción. No hay secretos en el repo. Sentry queda como `CrashReporter` / `NoOpCrashReporter` en `AppGraph`: el DSN, cuando exista, tiene que entrar por BuildConfig o por CI, no hardcodeado.
+
+El tema oscuro sale de `DesignSystem/Tokens.swift` y de `docs/design-system.md` (obsidiana, hueso, cognac, latón, nopal; serif para títulos, mono para números). Las cadenas por defecto son es-MX (`res/values`); inglés está en `res/values-en`.
+
+## Cómo correrlo
+
+Hace falta JDK 17 o 21 y el Android SDK (platform 35 y build-tools 35). `ANDROID_HOME` tiene que apuntar al SDK.
+
+```bash
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+```
+
+El APK de debug queda en `app/build/outputs/apk/debug/`. En Android Studio: abrir la raíz del repo y correr la configuración `app`.
+
+Los tests de unidad cubren el decode tolerante de looks, el catálogo de UI generativa, el preview de estilo, el encoding de los turnos de chat, el multipart de la foto, el formato del código y la persistencia local de looks. No hace falta un emulador para eso.
+
+CI (`.github/workflows/android.yml`) corre `assembleDebug` y los tests de unidad en cada push y pull request.
+
+## Qué falta para la paridad con iOS
+
+- Voz: reconocimiento y síntesis (el texto escrito ya puede continuar un turno `voice`).
+- Ubicación y el consentimiento antes del primer turno. El modelo `location` existe en el request, pero la app no lo pide ni lo envía.
+- Encuadraje con detección de pose y disparo automático.
+- Onboarding de tres páginas.
+- Encuestas de dos looks, lista de compras completa y canvas generativo avanzado (cinta métrica dibujada como en iOS; aquí el slider y el total usan el control del sistema con los mismos tokens).
+- Analítica y Sentry.
+- Espejo con comparación antes/después, tiendas cercanas y “cómo llegar”.
+
+## Incertidumbres del contrato
+
+- `GET /tester` no documenta un cuerpo. Tratamos 200 como válido, 401 como código inválido y cualquier otra cosa (incluido un timeout) como inalcanzable. Un 401 de este endpoint no borra un código ya guardado.
+- El JPEG se escala para que el lado largo no pase de 2000 px antes de comprimirlo al 85 %. iOS manda la foto completa a esa calidad. La resolución de captura apunta a 1080×1920.
+- Un `ui_version` que no sea entero se ignora. Un `input_mode` desconocido sí tira el turno, igual que el enum de iOS.
+- Los archivos locales van en camelCase, como el `JSONEncoder` de iOS sin estrategia snake_case. No se comparten con el teléfono de iOS; solo se parece el formato.

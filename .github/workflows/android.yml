@@ -1,0 +1,27 @@
+name: android
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The legacy `tools` package is gone from sdkmanager, and it is the
+          # action default. Ask only for the packages this project compiles with.
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      - name: Assemble debug and run unit tests
+        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace

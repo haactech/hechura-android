@@ -1,0 +1,357 @@
+package org.hechura.app.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import org.hechura.app.R
+import org.hechura.app.domain.mxnAmount
+import org.hechura.app.domain.parseHexColor
+import org.hechura.app.model.LookItem
+import org.hechura.app.model.SavedLook
+import org.hechura.app.model.StyleIdeaDto
+import org.hechura.app.ui.theme.HechuraColors
+import org.hechura.app.ui.theme.PrimaryButton
+import org.hechura.app.ui.theme.SecondaryButton
+import org.hechura.app.ui.theme.SectionLabel
+import org.hechura.app.ui.theme.SurfaceCard
+import org.hechura.app.ui.theme.TexturedBackground
+
+@Composable
+fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewModel) {
+    val direction = state.direction ?: return
+    val from = stringResource(R.string.preview_price_from)
+    val upTo = stringResource(R.string.preview_price_up_to)
+    val selected = state.selectedIdeaIds
+    val comment = state.previewComment.trim()
+    val count = direction.ideas.count { it.id in selected }
+    val sendLabel = when {
+        count == 1 -> stringResource(R.string.preview_send_one)
+        count > 1 -> stringResource(R.string.preview_send, count)
+        comment.isNotEmpty() -> stringResource(R.string.preview_send_comment)
+        else -> stringResource(R.string.preview_send_none)
+    }
+    TexturedBackground {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = viewModel::closePreview) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                Text(
+                    stringResource(R.string.preview_title),
+                    modifier = Modifier.weight(1f),
+                    color = HechuraColors.TextPrimary,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 20.sp,
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (state.message.isNotBlank()) {
+                    Text(state.message, color = HechuraColors.TextPrimary, fontSize = 16.sp)
+                }
+                direction.brief?.let { brief ->
+                    if (brief.summary.isNotBlank()) {
+                        Text(brief.summary, color = HechuraColors.TextSecondary, fontSize = 14.sp)
+                    }
+                    if (brief.palette.isNotEmpty()) {
+                        SectionLabel(stringResource(R.string.preview_palette))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            brief.palette.forEach { swatch ->
+                                val rgb = parseHexColor(swatch.hex)
+                                val color = if (rgb == null) HechuraColors.SurfaceRaised else Color(rgb.red.toFloat(), rgb.green.toFloat(), rgb.blue.toFloat())
+                                Box(Modifier.size(36.dp).clip(RoundedCornerShape(4.dp)).background(color).border(1.dp, HechuraColors.Stroke, RoundedCornerShape(4.dp)))
+                            }
+                        }
+                    }
+                }
+                SectionLabel(stringResource(R.string.preview_ideas_title))
+                Text(stringResource(R.string.preview_ideas_hint), color = HechuraColors.TextSecondary, fontSize = 13.sp)
+                direction.ideasBySlot.forEach { group ->
+                    Text(slotTitle(group.slot), color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 16.sp)
+                    group.ideas.forEach { idea ->
+                        IdeaCard(
+                            idea = idea,
+                            selected = idea.id in selected,
+                            price = idea.priceRangeLabel(from, upTo),
+                            onClick = { viewModel.toggleIdea(idea.id) },
+                        )
+                    }
+                }
+                SectionLabel(stringResource(R.string.preview_comment_title))
+                TextField(
+                    value = state.previewComment,
+                    onValueChange = viewModel::updateComment,
+                    placeholder = { Text(stringResource(R.string.preview_comment_placeholder), color = HechuraColors.TextTertiary) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = HechuraColors.Surface,
+                        unfocusedContainerColor = HechuraColors.Surface,
+                        focusedTextColor = HechuraColors.TextPrimary,
+                        unfocusedTextColor = HechuraColors.TextPrimary,
+                        cursorColor = HechuraColors.Accent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, HechuraColors.Stroke, RoundedCornerShape(8.dp)),
+                )
+                if (state.previewError != null) {
+                    Text(state.previewError, color = HechuraColors.Danger, fontSize = 13.sp)
+                }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(HechuraColors.Bg)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val noneComment = stringResource(R.string.preview_none_comment)
+                PrimaryButton(
+                    text = if (state.isSendingSelection) stringResource(R.string.invite_checking) else sendLabel,
+                    enabled = (count > 0 || comment.isNotEmpty()) && !state.isSendingSelection,
+                    onClick = { viewModel.sendIdeaSelection() },
+                )
+                SecondaryButton(
+                    text = stringResource(R.string.preview_none),
+                    onClick = { viewModel.sendIdeaSelection(ids = emptyList(), comment = noneComment) },
+                    enabled = !state.isSendingSelection,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdeaCard(idea: StyleIdeaDto, selected: Boolean, price: String?, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) HechuraColors.AccentSoft else HechuraColors.Surface)
+            .border(1.dp, if (selected) HechuraColors.Accent else HechuraColors.Stroke, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(idea.garment, color = HechuraColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+            if (!idea.why.isNullOrBlank()) Text(idea.why, color = HechuraColors.TextSecondary, fontSize = 13.sp)
+            if (price != null) {
+                Text(price, color = HechuraColors.TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun LooksPager(
+    looks: List<LookItem?>,
+    originalUrl: String,
+    photo: Bitmap?,
+    isSaved: (LookItem) -> Boolean,
+    onSave: (LookItem) -> Boolean,
+    onClose: () -> Unit,
+) {
+    TexturedBackground {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                Text(
+                    stringResource(R.string.mirror_title),
+                    color = HechuraColors.TextPrimary,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 20.sp,
+                )
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                looks.forEach { look ->
+                    Column(
+                        Modifier.width(300.dp).padding(bottom = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(460.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(HechuraColors.Surface),
+                        ) {
+                            val url = look?.finalImageUrl ?: originalUrl
+                            if (look == null && photo != null) {
+                                Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            } else if (url.isNotBlank()) {
+                                AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            }
+                            if (look != null && look.finalImageUrl == null) {
+                                Text(
+                                    stringResource(R.string.mirror_generating),
+                                    color = HechuraColors.TextSecondary,
+                                    modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            look?.name ?: stringResource(R.string.mirror_original),
+                            color = HechuraColors.TextPrimary,
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 18.sp,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                        if (look != null) {
+                            Text(look.vibe, color = HechuraColors.TextTertiary, fontSize = 13.sp)
+                            look.pieces.forEach { piece ->
+                                Text(
+                                    piece.productName ?: piece.slotDescription,
+                                    color = HechuraColors.TextSecondary,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            if (look.status == "ready") {
+                                val saved = isSaved(look)
+                                Row(
+                                    Modifier.clickable(enabled = !saved) { onSave(look) }.padding(top = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                        contentDescription = stringResource(if (saved) R.string.mylooks_saved_label else R.string.mylooks_save_label),
+                                        tint = HechuraColors.Accent,
+                                    )
+                                    Text(
+                                        stringResource(if (saved) R.string.mylooks_saved_label else R.string.mylooks_save_label),
+                                        color = HechuraColors.TextPrimary,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (String) -> Unit) {
+    TexturedBackground {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                Text(stringResource(R.string.shopping_title), color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 22.sp)
+            }
+            if (looks.isEmpty()) {
+                Text(
+                    stringResource(R.string.shopping_empty),
+                    color = HechuraColors.TextSecondary,
+                    modifier = Modifier.padding(20.dp),
+                )
+            } else {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    looks.forEach { look ->
+                        SurfaceCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                look.coverImageUrl?.let { url ->
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
+                                Text(look.name, color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
+                                if (look.description.isNotBlank()) {
+                                    Text(look.description, color = HechuraColors.TextSecondary, fontSize = 13.sp)
+                                }
+                                if (look.totalMxn > 0) {
+                                    Text(
+                                        "${stringResource(R.string.shopping_total)} · $${mxnAmount(look.totalMxn)} MXN",
+                                        color = HechuraColors.TextPrimary,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
+                                Text(
+                                    stringResource(R.string.mylooks_delete),
+                                    color = HechuraColors.Danger,
+                                    modifier = Modifier.padding(top = 8.dp).clickable { onDelete(look.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun slotTitle(slot: String): String = when (slot) {
+    "upper_body" -> stringResource(R.string.preview_row_upper_body)
+    "lower_body" -> stringResource(R.string.preview_row_lower_body)
+    "outerwear" -> stringResource(R.string.preview_row_outerwear)
+    "accessory" -> stringResource(R.string.preview_slot_accessories)
+    "footwear" -> stringResource(R.string.slot_footwear)
+    else -> slot.replace('_', ' ')
+}
