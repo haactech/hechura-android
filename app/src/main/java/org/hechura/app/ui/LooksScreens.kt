@@ -29,7 +29,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -199,6 +205,17 @@ fun LooksPager(
     onSave: (LookItem) -> Boolean,
     onClose: () -> Unit,
 ) {
+    var compare by remember { mutableStateOf<LookItem?>(null) }
+    val comparing = compare
+    if (comparing != null) {
+        BeforeAfterScreen(
+            beforeUrl = originalUrl,
+            afterUrl = comparing.finalImageUrl,
+            beforeBitmap = photo,
+            onClose = { compare = null },
+        )
+        return
+    }
     TexturedBackground {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -259,6 +276,13 @@ fun LooksPager(
                                     piece.productName ?: piece.slotDescription,
                                     color = HechuraColors.TextSecondary,
                                     fontSize = 13.sp,
+                                )
+                            }
+                            if (look.status == "ready" && !look.finalImageUrl.isNullOrBlank()) {
+                                Text(
+                                    stringResource(R.string.mirror_compare),
+                                    color = HechuraColors.Accent,
+                                    modifier = Modifier.padding(top = 8.dp).clickable { compare = look },
                                 )
                             }
                             if (look.status == "ready") {
@@ -342,6 +366,65 @@ fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (Str
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BeforeAfterScreen(
+    beforeUrl: String,
+    afterUrl: String?,
+    beforeBitmap: Bitmap?,
+    onClose: () -> Unit,
+) {
+    var sideBySide by remember { mutableStateOf(true) }
+    var fraction by remember { mutableFloatStateOf(0.5f) }
+    TexturedBackground {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tryon_done), tint = HechuraColors.TextPrimary)
+                }
+                Text(stringResource(R.string.mirror_compare), color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 20.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+                Text(
+                    stringResource(R.string.tryon_mode_side),
+                    color = if (sideBySide) HechuraColors.Accent else HechuraColors.TextSecondary,
+                    modifier = Modifier.clickable { sideBySide = true },
+                )
+                Text(
+                    stringResource(R.string.tryon_mode_slider),
+                    color = if (!sideBySide) HechuraColors.Accent else HechuraColors.TextSecondary,
+                    modifier = Modifier.clickable { sideBySide = false },
+                )
+            }
+            if (sideBySide) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.tryon_before), color = HechuraColors.TextSecondary, fontSize = 12.sp)
+                        PhotoFill(beforeUrl, beforeBitmap, Modifier.weight(1f).fillMaxWidth())
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.tryon_after), color = HechuraColors.TextSecondary, fontSize = 12.sp)
+                        PhotoFill(afterUrl, null, Modifier.weight(1f).fillMaxWidth())
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.tryon_before), color = HechuraColors.TextSecondary, fontSize = 12.sp)
+                Slider(value = fraction, onValueChange = { fraction = it.coerceIn(0.02f, 0.98f) })
+                PhotoFill(if (fraction < 0.5f) beforeUrl else afterUrl, if (fraction < 0.5f) beforeBitmap else null, Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoFill(url: String?, bitmap: Bitmap?, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(HechuraColors.Surface)) {
+        when {
+            bitmap != null -> Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            !url.isNullOrBlank() -> AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }

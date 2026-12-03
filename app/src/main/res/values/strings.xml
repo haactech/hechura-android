@@ -91,6 +91,12 @@
     <string name="mirror_title">Tu Espejo de Estilo</string>
     <string name="mirror_original">Original</string>
     <string name="mirror_generating">Generando tu look…</string>
+    <string name="tryon_before">Antes</string>
+    <string name="tryon_after">Después</string>
+    <string name="tryon_mode_side">Lado a lado</string>
+    <string name="tryon_mode_slider">Deslizar</string>
+    <string name="tryon_done">Listo</string>
+    <string name="mirror_compare">Comparar</string>
 
     <string name="shopping_view">Mis looks</string>
     <string name="shopping_title">Mis looks</string>
