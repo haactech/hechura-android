@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -376,6 +378,7 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
                 color = HechuraColors.TextPrimary,
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .statusBarsPadding()
                     .padding(16.dp)
                     .clickable(onClick = onSaved)
                     .padding(8.dp),
@@ -384,6 +387,7 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
         Box(
             Modifier
                 .align(Alignment.TopEnd)
+                .statusBarsPadding()
                 .padding(16.dp)
                 .size(44.dp)
                 .clip(CircleShape)
@@ -397,6 +401,7 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .padding(bottom = 36.dp)
                 .size(82.dp)
                 .border(4.dp, if (counting) HechuraColors.Success else HechuraColors.TextPrimary, CircleShape),
@@ -434,7 +439,10 @@ fun PhotoPreviewScreen(
             contentScale = ContentScale.Fit,
         )
         Column(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (error != null) {

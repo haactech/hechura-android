@@ -1,3 +1,5 @@
+import java.io.File
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -43,6 +45,46 @@ if (sentryAuthToken.isNotBlank() && !uploadSentryMapping) {
     logger.lifecycle("Sentry mapping upload is off: SENTRY_ORG and SENTRY_PROJECT are required with the auth token.")
 }
 
+/**
+ * Play App Signing uses an upload key. The four HECHURA_UPLOAD_* values come
+ * from the environment (GitHub Actions secrets in CI). A missing or unreadable
+ * keystore leaves the release unsigned instead of failing the build.
+ */
+fun uploadKeystoreFile(): File? {
+    val explicit = System.getenv("HECHURA_UPLOAD_KEYSTORE_FILE").orEmpty().trim()
+    if (explicit.isNotEmpty()) {
+        val file = File(explicit)
+        if (file.isFile) return file
+        logger.lifecycle("HECHURA_UPLOAD_KEYSTORE_FILE is not a file; the release will be unsigned.")
+        return null
+    }
+    val encoded = System.getenv("HECHURA_UPLOAD_KEYSTORE_BASE64").orEmpty().trim()
+    if (encoded.isEmpty()) return null
+    val bytes = try {
+        Base64.getDecoder().decode(encoded)
+    } catch (_: IllegalArgumentException) {
+        logger.lifecycle("HECHURA_UPLOAD_KEYSTORE_BASE64 is not valid base64; the release will be unsigned.")
+        return null
+    }
+    val file = layout.buildDirectory.file("tmp/hechura-upload.keystore").get().asFile
+    file.parentFile?.mkdirs()
+    file.writeBytes(bytes)
+    return file
+}
+
+val uploadKeystore = uploadKeystoreFile()
+val uploadStorePassword = System.getenv("HECHURA_UPLOAD_KEYSTORE_PASSWORD").orEmpty()
+val uploadKeyAlias = System.getenv("HECHURA_UPLOAD_KEY_ALIAS").orEmpty()
+val uploadKeyPassword = System.getenv("HECHURA_UPLOAD_KEY_PASSWORD").orEmpty()
+val signRelease = uploadKeystore != null &&
+    uploadStorePassword.isNotBlank() &&
+    uploadKeyAlias.isNotBlank() &&
+    uploadKeyPassword.isNotBlank()
+
+if (!signRelease) {
+    logger.lifecycle("Upload signing secrets are incomplete; the release bundle will be unsigned.")
+}
+
 sentry {
     org.set(sentryOrg.takeIf { it.isNotBlank() })
     projectName.set(sentryProject.takeIf { it.isNotBlank() })
@@ -63,14 +105,26 @@ sentry {
 
 android {
     namespace = "org.hechura.app"
-    compileSdk = 35
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "org.hechura.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        if (signRelease) {
+            create("upload") {
+                storeFile = uploadKeystore
+                storePassword = uploadStorePassword
+                keyAlias = uploadKeyAlias
+                keyPassword = uploadKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -79,7 +133,11 @@ android {
             buildConfigField("String", "SENTRY_DSN", asBuildConfigString(sentryDsn()))
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (signRelease) {
+                signingConfig = signingConfigs.getByName("upload")
+            }
             buildConfigField("String", "API_BASE_URL", "\"https://api.hechura.org\"")
             buildConfigField("String", "SENTRY_DSN", asBuildConfigString(sentryDsn()))
             proguardFiles(

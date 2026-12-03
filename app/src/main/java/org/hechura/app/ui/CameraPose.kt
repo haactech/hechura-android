@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -176,7 +177,10 @@ fun CameraGuideOverlay(state: PositioningState, countdownActive: Boolean, modifi
             val top = size.height * 0.16f
             drawPath(guideFigure(left, top, figureW, figureH), ink.copy(alpha = if (aligned) 0.9f else 0.55f), style = Stroke(width = 4f))
         }
-        Column(Modifier.align(Alignment.TopCenter).padding(top = 72.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 24.dp, start = 24.dp, end = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 stringResource(instruction.stringRes()),
                 color = ink,
