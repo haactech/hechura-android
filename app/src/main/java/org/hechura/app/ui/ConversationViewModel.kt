@@ -13,10 +13,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.hechura.app.HechuraApplication
 import org.hechura.app.R
+import org.hechura.app.data.EsMxSpeech
 import org.hechura.app.data.LocationService
 import org.hechura.app.data.SavedLooksStore
+import org.hechura.app.data.StylistVoice
 import org.hechura.app.domain.LocationStart
+import org.hechura.app.domain.STT_FINAL_TIMEOUT_MS
+import org.hechura.app.domain.VoiceCapture
 import org.hechura.app.domain.locationStart
+import org.hechura.app.domain.spokenLine
 import org.hechura.app.model.ChatOption
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
@@ -34,6 +39,7 @@ enum class ConversationPhase {
     LOCATION_CONSENT,
     LOADING_FIRST,
     THINKING,
+    SPEAKING,
     WAITING,
     FINISHED,
     ERROR,
@@ -68,6 +74,11 @@ data class ConversationUiState(
     val stores: List<StoreDto> = emptyList(),
     val savedTick: Int = 0,
     val locationLabel: String? = null,
+    val voiceListening: Boolean = false,
+    val voiceTranscript: String = "",
+    val voicePending: String? = null,
+    val voiceDenied: Boolean = false,
+    val voiceError: String? = null,
 ) {
     val readyLooks: List<LookItem> get() = looks.filter { it.status == "ready" }
 }
@@ -80,6 +91,10 @@ class ConversationViewModel(
     private val graph = (app as HechuraApplication).graph
     private val savedLooks: SavedLooksStore = graph.savedLooks
     private val location = LocationService(app)
+    private val stylistVoice = StylistVoice(app) { text -> graph.client.fetchTts(sessionId, text) }
+    private val speech = EsMxSpeech(app)
+    private var voice = VoiceCapture()
+    private var voiceTimeout: Job? = null
     private val _state = MutableStateFlow(ConversationUiState())
     val state: StateFlow<ConversationUiState> = _state.asStateFlow()
 
@@ -230,16 +245,88 @@ class ConversationViewModel(
         return true
     }
 
+    fun pressMic() {
+        if (!speech.available()) {
+            _state.update { it.copy(voiceError = text(R.string.voice_error)) }
+            return
+        }
+        voiceTimeout?.cancel()
+        voice = voice.press()
+        publishVoice()
+        speech.start(
+            onPartial = { partial ->
+                voice = voice.partial(partial)
+                publishVoice()
+            },
+            onFinal = { final -> settleVoice(final) },
+        )
+    }
+
+    fun releaseMic() {
+        if (!voice.listening) return
+        voice = voice.release()
+        publishVoice()
+        speech.stop()
+        voiceTimeout?.cancel()
+        voiceTimeout = viewModelScope.launch {
+            delay(STT_FINAL_TIMEOUT_MS)
+            if (!voice.finalized) settleVoice(voice.transcript)
+        }
+    }
+
+    fun retryVoice() {
+        voiceTimeout?.cancel()
+        voice = voice.retry()
+        publishVoice()
+    }
+
+    fun confirmVoice() {
+        val said = voice.pending?.trim().orEmpty()
+        if (said.isEmpty()) return
+        voice = VoiceCapture()
+        publishVoice()
+        sendText(said)
+    }
+
+    fun denyMic() {
+        voice = voice.deniedMic()
+        publishVoice()
+    }
+
+    fun skipSpeaking() {
+        stylistVoice.stop()
+    }
+
+    private fun settleVoice(text: String) {
+        voiceTimeout?.cancel()
+        if (voice.finalized) return
+        voice = voice.finalText(text)
+        publishVoice()
+    }
+
+    private fun publishVoice() {
+        _state.update {
+            it.copy(
+                voiceListening = voice.listening,
+                voiceTranscript = voice.transcript,
+                voicePending = voice.pending,
+                voiceDenied = voice.denied,
+                voiceError = if (voice.denied) text(R.string.mic_denied) else null,
+            )
+        }
+    }
+
     private fun send(request: ChatRequest, selecting: Boolean = false) {
         val located = request.copy(location = location.fix ?: request.location)
         _state.update { current ->
-            val phase = if (current.phase == ConversationPhase.WAITING || selecting) {
+            val phase = if (current.phase == ConversationPhase.WAITING || current.phase == ConversationPhase.SPEAKING || selecting) {
                 ConversationPhase.THINKING
             } else {
                 ConversationPhase.LOADING_FIRST
             }
             current.copy(phase = phase, isSendingSelection = selecting, previewError = null)
         }
+        stylistVoice.stop()
         viewModelScope.launch {
             try {
                 val response = graph.client.chat(sessionId, located)
@@ -271,7 +358,7 @@ class ConversationViewModel(
         }
     }
 
-    private fun apply(response: ChatResponse) {
+    private suspend fun apply(response: ChatResponse) {
         val preview = response.inputMode == InputMode.PREVIEW
         if (response.isFinal && !response.shoppingList.isNullOrEmpty()) {
             savedLooks.add(
@@ -288,7 +375,7 @@ class ConversationViewModel(
         }
         _state.update { current ->
             current.copy(
-                phase = if (response.isFinal) ConversationPhase.FINISHED else ConversationPhase.WAITING,
+                phase = ConversationPhase.SPEAKING,
                 message = response.message,
                 turn = response.turn,
                 inputMode = response.inputMode,
@@ -303,6 +390,12 @@ class ConversationViewModel(
                 shoppingList = response.shoppingList.orEmpty(),
                 stores = response.stores.orEmpty(),
             )
+        }
+        val line = spokenLine(response.speech, response.message)
+        if (line.isNotBlank()) runCatching { stylistVoice.speak(line) }
+        if (_state.value.phase != ConversationPhase.SPEAKING) return
+        _state.update {
+            it.copy(phase = if (response.isFinal) ConversationPhase.FINISHED else ConversationPhase.WAITING)
         }
         if (response.isFinal && response.looksGenerating == true) {
             startLookPolling()
@@ -371,6 +464,9 @@ class ConversationViewModel(
 
     override fun onCleared() {
         pollingJob?.cancel()
+        voiceTimeout?.cancel()
+        stylistVoice.stop()
+        speech.destroy()
         super.onCleared()
     }
 }

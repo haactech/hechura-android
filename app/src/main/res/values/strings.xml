@@ -71,6 +71,14 @@
     <string name="ui_budget_format">%1$s de %2$s</string>
     <string name="input_type_placeholder">Escribe tu respuesta…</string>
     <string name="voice_send">Enviar</string>
+    <string name="voice_hold_hint">Mantén presionado para hablar</string>
+    <string name="voice_listening">Escuchando…</string>
+    <string name="voice_retry">Repetir</string>
+    <string name="voice_error">No te entendí. Intenta de nuevo.</string>
+    <string name="mic_denied">Hechura necesita acceso al micrófono. Actívalo en Ajustes.</string>
+    <string name="tts_skip">Saltar</string>
+    <string name="input_type">Escribir mi respuesta</string>
+    <string name="input_use_voice">Usar voz</string>
 
     <string name="looks_preparing">Generando tus looks…</string>
     <string name="looks_first_ready">¡Tu primer look está listo!</string>
