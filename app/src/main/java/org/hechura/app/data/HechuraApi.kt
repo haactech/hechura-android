@@ -4,11 +4,13 @@ import okhttp3.ResponseBody
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
 import org.hechura.app.model.LooksResponse
+import org.hechura.app.model.TtsRequest
 import org.hechura.app.model.UploadResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
@@ -30,6 +32,13 @@ interface HechuraApi {
     suspend fun looks(
         @Path(value = "id", encoded = true) sessionId: String,
     ): Response<LooksResponse>
+
+    @Headers("Accept: audio/mpeg")
+    @POST("tts")
+    suspend fun tts(
+        @Header("X-Session-ID") sessionId: String,
+        @Body body: TtsRequest,
+    ): Response<ResponseBody>
 
     @Multipart
     @POST("session/{id}/image")

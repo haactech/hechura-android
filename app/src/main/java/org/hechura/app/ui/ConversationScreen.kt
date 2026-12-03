@@ -1,7 +1,10 @@
 package org.hechura.app.ui
 
 import android.Manifest
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -16,8 +19,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,11 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -154,7 +161,8 @@ fun ConversationScreen(
                     }
                     ThinkingIndicator(stringResource(R.string.thinking_next), Modifier.weight(1f))
                 }
-                ConversationPhase.WAITING -> {
+                ConversationPhase.SPEAKING, ConversationPhase.WAITING -> {
+                    val interactive = state.phase == ConversationPhase.WAITING
                     val hasCanvas = state.ui.isNotEmpty()
                     if (photo != null || imageUrl.isNotBlank()) {
                         PhotoThumb(
@@ -173,7 +181,7 @@ fun ConversationScreen(
                         if (state.ui.isNotEmpty()) {
                             GenerativeCanvas(
                                 components = state.ui,
-                                interactive = true,
+                                interactive = interactive,
                                 onChip = { id, label -> viewModel.selectOption(org.hechura.app.model.ChatOption(id, label)) },
                                 onSliderConfirm = viewModel::sendUIAction,
                                 onSubmitValues = viewModel::sendUIValues,
@@ -187,7 +195,15 @@ fun ConversationScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        WaitingInput(state, viewModel)
+                        if (interactive) {
+                            WaitingInput(state, viewModel)
+                        } else {
+                            SecondaryButton(
+                                text = stringResource(R.string.tts_skip),
+                                onClick = viewModel::skipSpeaking,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -232,7 +248,11 @@ private fun WaitingInput(state: ConversationUiState, viewModel: ConversationView
                 }
             }
         }
-        InputMode.VOICE, InputMode.UI -> TypedAnswer(viewModel::sendText)
+        InputMode.VOICE -> VoiceAnswer(viewModel)
+        InputMode.UI -> {
+            VoiceAnswer(viewModel)
+            TypedAnswer(viewModel::sendText)
+        }
         InputMode.PREVIEW -> PrimaryButton(text = stringResource(R.string.preview_open), onClick = viewModel::openPreview)
         InputMode.NONE -> Unit
     }
@@ -242,7 +262,79 @@ private fun WaitingInput(state: ConversationUiState, viewModel: ConversationView
             state.ui.any { it.isChipsWithVoice }
         )
     if (canvasWantsText && state.inputMode != InputMode.VOICE && state.inputMode != InputMode.UI) {
+        VoiceAnswer(viewModel)
         TypedAnswer(viewModel::sendText)
+    }
+}
+
+@Composable
+private fun VoiceAnswer(viewModel: ConversationViewModel) {
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micGranted = granted
+        if (!granted) viewModel.denyMic()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        when {
+            state.voiceDenied || state.voiceError != null -> {
+                Text(state.voiceError ?: stringResource(R.string.mic_denied), color = HechuraColors.TextSecondary, textAlign = TextAlign.Center)
+                PrimaryButton(text = stringResource(R.string.open_settings), onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        },
+                    )
+                })
+            }
+            state.voicePending != null -> {
+                Text(state.voicePending.orEmpty(), color = HechuraColors.TextPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    SecondaryButton(text = stringResource(R.string.voice_retry), onClick = viewModel::retryVoice)
+                    PrimaryButton(text = stringResource(R.string.voice_send), onClick = viewModel::confirmVoice, modifier = Modifier.weight(1f))
+                }
+            }
+            else -> {
+                if (state.voiceListening && state.voiceTranscript.isNotBlank()) {
+                    Text(state.voiceTranscript, color = HechuraColors.TextSecondary, textAlign = TextAlign.Center)
+                }
+                Box(
+                    Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(if (state.voiceListening) HechuraColors.Danger.copy(alpha = 0.2f) else HechuraColors.SurfaceRaised)
+                        .border(1.dp, if (state.voiceListening) HechuraColors.Danger else HechuraColors.StrokeStrong, CircleShape)
+                        .pointerInput(micGranted) {
+                            detectTapGestures(
+                                onPress = {
+                                    if (!micGranted) {
+                                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                                        tryAwaitRelease()
+                                    } else {
+                                        viewModel.pressMic()
+                                        tryAwaitRelease()
+                                        viewModel.releaseMic()
+                                    }
+                                },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (state.voiceListening) "●" else "🎤", color = if (state.voiceListening) HechuraColors.Danger else HechuraColors.TextPrimary, fontSize = 28.sp)
+                }
+                Text(
+                    stringResource(if (state.voiceListening) R.string.voice_listening else R.string.voice_hold_hint),
+                    color = HechuraColors.TextTertiary,
+                    fontSize = 12.sp,
+                )
+            }
+        }
     }
 }
 

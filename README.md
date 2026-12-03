@@ -9,7 +9,7 @@ El paquete es `org.hechura.app`. `minSdk` 26, `targetSdk` 35. Una sola actividad
 1. **Código de invitación.** Formato `HECH-XXXX-XXXX`. Se valida con `GET /tester` y el header `X-Invite-Code`. Si el backend responde 200, el código queda en `EncryptedSharedPreferences` (Keystore) y se manda en cada request. Un 401 en cualquier otra ruta borra el código y regresa a la puerta. Un 429 cuyo cuerpo menciona `daily session limit` o `spending limit` muestra el mismo texto que iOS.
 2. **Consentimiento de la foto.** Hay que aceptar el aviso (`https://hechura.org/privacidad/`, versión `2026-12-02`) antes de abrir la cámara. Si el aviso cambia de versión, se vuelve a preguntar.
 3. **Foto.** Cámara trasera con CameraX. ML Kit Pose lee el encuadre (hombros, cadera, cuello estimado, centro y quietud) y, cuando la pose se confirma quieta, cuenta 3 segundos y dispara. El botón manual sigue ahí. La subida es `POST /session/{id}/image` como JPEG multipart (`image` / `outfit.jpg`). El `session_id` lo genera el cliente, igual que en iOS, y la conversación usa el id que devuelve el servidor.
-4. **Chat.** `POST /session/{id}/chat` con los turnos `image`, `button_response`, `ui_action` e `idea_selection`. Se pintan los componentes de `ui` (texto, chips, slider, paleta, pasos, tarjeta de producto, barra de presupuesto) y el estado de “pensando”. Si el turno pide voz, se puede escribir: el texto sale como `voice_response`, que es el mismo camino que la respuesta escrita en iOS. No hay STT ni TTS.
+4. **Chat.** `POST /session/{id}/chat` con los turnos `image`, `button_response`, `ui_action`, `idea_selection` y `voice_response`. Se pintan los componentes de `ui` y el estado de “pensando”. Mantener el micrófono (es-MX) transcribe, pide confirmar y envía `voice_response`. También se puede escribir. La voz del estilista sale de `POST /tts` (MPEG) y, si falla, del `TextToSpeech` del teléfono en es-MX. La reproducción y la grabación piden el foco de audio y lo devuelven al terminar. Se puede saltar la voz.
 5. **Looks.** Cuando el turno final trae `looks_generating`, se hace polling de `GET /session/{id}/looks` cada 4 s (8 s si falla). El decode tolera looks a medias (`pieces` ausente). Se pueden guardar en el teléfono (`saved_looks.json`), con el mismo criterio que `SavedLooksStore`: el más nuevo primero, y un look de la misma sesión y el mismo nombre reemplaza al anterior conservando lo ya comprado.
 6. **Onboarding.** Tres páginas la primera vez, antes de la cámara. El botón de ayuda de la cámara las reabre en la página de colocación.
 7. **Ubicación.** Antes del primer turno, si el sistema aún no preguntó, se explica para qué sirve. Si la persona acepta, se pide un fix de hasta 6 s y se manda en `location` de cada turno. El nombre del lugar se completa después, para no retrasar la foto. “Ahora no” entra al chat sin coordenadas.
@@ -42,7 +42,6 @@ CI (`.github/workflows/android.yml`) corre `assembleDebug` y los tests de unidad
 
 ## Qué falta para la paridad con iOS
 
-- Voz: reconocimiento y síntesis (el texto escrito ya puede continuar un turno `voice`).
 - Analítica y Sentry.
 - Encuestas de dos looks, lista de compras completa y canvas generativo avanzado (cinta métrica dibujada como en iOS; aquí el slider y el total usan el control del sistema con los mismos tokens).
 - Espejo con comparación antes/después, tiendas cercanas y “cómo llegar”.

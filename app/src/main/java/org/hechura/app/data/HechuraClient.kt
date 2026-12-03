@@ -14,6 +14,7 @@ import org.hechura.app.json.HechuraJson
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
 import org.hechura.app.model.LooksResponse
+import org.hechura.app.model.TtsRequest
 import org.hechura.app.model.UploadResponse
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -84,6 +85,21 @@ class HechuraClient(
 
     suspend fun looks(sessionId: String): LooksResponse =
         call { api.looks(sessionId).unwrap() }
+
+    /**
+     * `POST /tts` returns MPEG. A non-200 or a network failure is a null body
+     * so the device voice can speak instead. A 401 still clears the invite.
+     */
+    suspend fun fetchTts(sessionId: String, text: String): Pair<Int?, ByteArray> = try {
+        val response = api.tts(sessionId, TtsRequest(text))
+        val bytes = if (response.isSuccessful) response.body()?.bytes() ?: ByteArray(0) else ByteArray(0)
+        response.code() to bytes
+    } catch (_: IOException) {
+        null to ByteArray(0)
+    } catch (error: Exception) {
+        crashReporter.capture(error)
+        null to ByteArray(0)
+    }
 
     private suspend fun <T> call(block: suspend () -> T): T {
         try {

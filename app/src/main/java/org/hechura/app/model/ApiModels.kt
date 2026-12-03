@@ -18,6 +18,9 @@ data class DeviceLocation(
 )
 
 @Serializable
+data class TtsRequest(val text: String)
+
+@Serializable
 data class ChatRequest(
     val type: String,
     val imageUrl: String? = null,
