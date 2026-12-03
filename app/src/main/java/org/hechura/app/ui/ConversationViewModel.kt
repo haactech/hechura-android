@@ -26,7 +26,9 @@ import org.hechura.app.model.ChatOption
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
 import org.hechura.app.model.InputMode
+import org.hechura.app.data.HechuraException
 import org.hechura.app.model.LookItem
+import org.hechura.app.model.LookPoll
 import org.hechura.app.model.ShoppingItemDto
 import org.hechura.app.model.StoreDto
 import org.hechura.app.model.StyleDirectionDto
@@ -79,6 +81,10 @@ data class ConversationUiState(
     val voicePending: String? = null,
     val voiceDenied: Boolean = false,
     val voiceError: String? = null,
+    val showAsk: Boolean = false,
+    val polls: List<LookPoll> = emptyList(),
+    val pollError: String? = null,
+    val isCreatingPoll: Boolean = false,
 ) {
     val readyLooks: List<LookItem> get() = looks.filter { it.status == "ready" }
 }
@@ -215,6 +221,46 @@ class ConversationViewModel(
     fun openLooks() {
         didOpenLooks = true
         _state.update { it.copy(showLooks = true, lookPhase = LookPhase.VIEWING) }
+    }
+
+    fun openAsk() {
+        _state.update { it.copy(showAsk = true, pollError = null) }
+    }
+
+    fun closeAsk() {
+        _state.update { it.copy(showAsk = false) }
+    }
+
+    fun createPoll(lookIds: List<String>) {
+        if (lookIds.size != 2 || _state.value.isCreatingPoll) return
+        viewModelScope.launch {
+            _state.update { it.copy(isCreatingPoll = true, pollError = null) }
+            try {
+                val poll = graph.client.createPoll(sessionId, lookIds)
+                _state.update { current ->
+                    current.copy(
+                        isCreatingPoll = false,
+                        polls = listOf(poll) + current.polls.filterNot { it.id == poll.id },
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val message = if ((error as? HechuraException.Server)?.status == 429) {
+                    text(R.string.poll_error_limit)
+                } else {
+                    text(R.string.poll_error_create)
+                }
+                _state.update { it.copy(isCreatingPoll = false, pollError = message) }
+            }
+        }
+    }
+
+    fun refreshPolls() {
+        viewModelScope.launch {
+            runCatching { graph.client.polls(sessionId) }
+                .onSuccess { fresh -> _state.update { it.copy(polls = fresh) } }
+        }
     }
 
     fun closeLooks() {

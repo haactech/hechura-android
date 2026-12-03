@@ -1,5 +1,6 @@
 package org.hechura.app.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +55,7 @@ import org.hechura.app.R
 import org.hechura.app.domain.mxnAmount
 import org.hechura.app.domain.parseHexColor
 import org.hechura.app.model.LookItem
+import org.hechura.app.model.LookPoll
 import org.hechura.app.model.SavedLook
 import org.hechura.app.model.StyleIdeaDto
 import org.hechura.app.ui.theme.HechuraColors
@@ -204,6 +207,7 @@ fun LooksPager(
     isSaved: (LookItem) -> Boolean,
     onSave: (LookItem) -> Boolean,
     onClose: () -> Unit,
+    onAsk: (() -> Unit)? = null,
 ) {
     var compare by remember { mutableStateOf<LookItem?>(null) }
     val comparing = compare
@@ -221,6 +225,13 @@ fun LooksPager(
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                if (onAsk != null) {
+                    Text(
+                        stringResource(R.string.poll_ask_button),
+                        color = HechuraColors.Accent,
+                        modifier = Modifier.padding(end = 12.dp).clickable(onClick = onAsk),
+                    )
                 }
                 Text(
                     stringResource(R.string.mirror_title),
@@ -364,6 +375,77 @@ fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (Str
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AskPollScreen(
+    looks: List<LookItem>,
+    polls: List<LookPoll>,
+    error: String?,
+    creating: Boolean,
+    onCreate: (List<String>) -> Unit,
+    onRefresh: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    TexturedBackground {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                Text(stringResource(R.string.poll_title), color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 22.sp)
+            }
+            Text(stringResource(R.string.poll_intro), color = HechuraColors.TextSecondary, modifier = Modifier.padding(vertical = 12.dp))
+            Text(stringResource(R.string.poll_pick_two), color = HechuraColors.TextTertiary, fontSize = 12.sp)
+            looks.forEach { look ->
+                val on = look.id in picked
+                Text(
+                    look.name,
+                    color = if (on) HechuraColors.Accent else HechuraColors.TextPrimary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                        .clickable {
+                            picked = when {
+                                on -> picked - look.id
+                                picked.size < 2 -> picked + look.id
+                                else -> picked
+                            }
+                        },
+                )
+            }
+            PrimaryButton(
+                text = stringResource(if (creating) R.string.poll_creating else R.string.poll_create),
+                enabled = picked.size == 2 && !creating,
+                onClick = { onCreate(picked.toList()) },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            if (error != null) {
+                Text(error, color = HechuraColors.Danger, modifier = Modifier.padding(top = 8.dp))
+            }
+            polls.forEach { poll ->
+                Text(poll.url, color = HechuraColors.TextPrimary, modifier = Modifier.padding(top = 16.dp))
+                val leader = poll.leader
+                Text(
+                    if (leader == null) stringResource(R.string.poll_no_votes) else stringResource(R.string.poll_votes, poll.totalVotes),
+                    color = HechuraColors.TextSecondary,
+                    fontSize = 13.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    SecondaryButton(text = stringResource(R.string.poll_share), onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, context.getString(R.string.poll_share_message) + " " + poll.url)
+                        }
+                        context.startActivity(Intent.createChooser(send, null))
+                    })
+                    SecondaryButton(text = stringResource(R.string.poll_results), onClick = onRefresh)
                 }
             }
         }

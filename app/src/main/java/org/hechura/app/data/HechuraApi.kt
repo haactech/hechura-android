@@ -3,7 +3,10 @@ package org.hechura.app.data
 import okhttp3.ResponseBody
 import org.hechura.app.model.ChatRequest
 import org.hechura.app.model.ChatResponse
+import org.hechura.app.model.CreatePollRequest
+import org.hechura.app.model.LookPoll
 import org.hechura.app.model.LooksResponse
+import org.hechura.app.model.PollListResponse
 import org.hechura.app.model.TtsRequest
 import org.hechura.app.model.UploadResponse
 import retrofit2.Response
@@ -32,6 +35,17 @@ interface HechuraApi {
     suspend fun looks(
         @Path(value = "id", encoded = true) sessionId: String,
     ): Response<LooksResponse>
+
+    @POST("session/{id}/polls")
+    suspend fun createPoll(
+        @Path(value = "id", encoded = true) sessionId: String,
+        @Body body: CreatePollRequest,
+    ): Response<LookPoll>
+
+    @GET("session/{id}/polls")
+    suspend fun polls(
+        @Path(value = "id", encoded = true) sessionId: String,
+    ): Response<PollListResponse>
 
     @Headers("Accept: audio/mpeg")
     @POST("tts")
