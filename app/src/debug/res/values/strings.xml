@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sentry_debug_menu">Sentry (debug)</string>
+    <string name="sentry_debug_send">Enviar error de prueba a Sentry</string>
+    <string name="sentry_debug_sent">Error de prueba enviado a Sentry.</string>
+    <string name="sentry_debug_missing_dsn">Falta el DSN de Sentry. Pon sentryDsn en local.properties y vuelve a instalar el debug.</string>
+    <string name="sentry_debug_crash">Forzar un crash sin capturar</string>
+    <string name="sentry_debug_crash_hint">Cierra la app a propósito. Sentry lo recibe como crash no capturado, con el tag test=true.</string>
+</resources>

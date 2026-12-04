@@ -21,7 +21,7 @@ La URL base es `https://api.hechura.org`. En debug se puede cambiar sin tocar c�
 apiBaseUrl=http://10.0.2.2:8080
 ```
 
-Eso solo afecta al `BuildConfig.API_BASE_URL` de debug. Release sigue apuntando a producción. No hay secretos en el repo. Sentry se inicializa solo si `SENTRY_DSN` (o `sentryDsn` en `local.properties`) trae un valor; si no, sigue el reporter vacío.
+Eso solo afecta al `BuildConfig.API_BASE_URL` de debug. Release sigue apuntando a producción. No hay secretos en el repo. Cómo apuntar Sentry está en la sección de abajo.
 
 El tema oscuro sale de `DesignSystem/Tokens.swift` y de `docs/design-system.md` (obsidiana, hueso, cognac, latón, nopal; serif para títulos, mono para números). Las cadenas por defecto son es-MX (`res/values`); inglés está en `res/values-en`.
 
@@ -39,6 +39,29 @@ El APK de debug queda en `app/build/outputs/apk/debug/`. En Android Studio: abri
 Los tests de unidad cubren el decode tolerante de looks, el catálogo de UI generativa, el preview de estilo, el encoding de los turnos de chat, el multipart de la foto, el formato del código, la persistencia local de looks, el arranque del onboarding y la decisión de ubicación (incluido el tope de 6 s). No hace falta un emulador para eso.
 
 CI (`.github/workflows/android.yml`) corre `assembleDebug` y los tests de unidad en cada push y pull request. Publicar en la pista interna de Play es otro paso: un tag `v*` o Run workflow. El procedimiento está en `PLAY_STORE.md`.
+
+## Probar Sentry
+
+Sentry arranca solo si hay un DSN. El valor no se commitea.
+
+En la máquina, en `local.properties` (está en `.gitignore`):
+
+```properties
+sentryDsn=https://<key>@<org>.ingest.sentry.io/<project>
+```
+
+También sirven la variable de entorno `SENTRY_DSN` o `-PsentryDsn=…` al invocar Gradle. Si queda vacío, la app no inicializa el SDK.
+
+En GitHub Actions los secrets del repo son:
+
+| Secret | Valor |
+| --- | --- |
+| `SENTRY_DSN` | El DSN del proyecto, el mismo que `sentryDsn`. |
+| `SENTRY_ORG` | `hechura` |
+| `SENTRY_PROJECT` | `hechura-android` |
+| `SENTRY_AUTH_TOKEN` | Token para subir el mapping de R8. No es el DSN. |
+
+Un build **debug** muestra el menú «Sentry (debug)» arriba de la pantalla. «Enviar error de prueba a Sentry» manda `RuntimeException("Hechura Android Sentry test error")` con el tag `test=true` y confirma con un toast. «Forzar un crash sin capturar» cierra la app a propósito para probar el handler de crashes. Si no hay DSN, ambos avisan que falta y no envían nada. Ese menú no existe en release.
 
 ## Qué falta para la paridad con iOS
 
