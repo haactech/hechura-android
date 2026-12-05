@@ -208,11 +208,14 @@ private fun IdeaCard(idea: StyleIdeaDto, selected: Boolean, price: String?, onCl
             .border(1.dp, if (selected) HechuraColors.Accent else HechuraColors.Stroke, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GarmentSilhouetteImage(garmentType = idea.garmentType, label = idea.garment)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(idea.garment, color = HechuraColors.TextPrimary, fontWeight = FontWeight.SemiBold)
             if (!idea.why.isNullOrBlank()) Text(idea.why, color = HechuraColors.TextSecondary, fontSize = 13.sp)
             if (price != null) {
                 Text(price, color = HechuraColors.TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+            }
             }
         }
     }

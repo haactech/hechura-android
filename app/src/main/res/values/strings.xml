@@ -143,6 +143,7 @@
     <string name="preview_send_comment">Enviar a tu estilista</string>
     <string name="preview_send_error">No pudimos enviar tu selección. Intenta de nuevo.</string>
     <string name="preview_open">Ver mis ideas</string>
+    <string name="silhouette_content">Silueta de la prenda</string>
     <string name="alternatives_show">Ver otras opciones (%1$d)</string>
     <string name="alternatives_hide">Ocultar opciones</string>
     <string name="preview_revise">Cambiar mi selección</string>

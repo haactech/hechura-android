@@ -143,6 +143,7 @@
     <string name="preview_send_comment">Send to your stylist</string>
     <string name="preview_send_error">We couldn\'t send your picks. Try again.</string>
     <string name="preview_open">See my ideas</string>
+    <string name="silhouette_content">Garment silhouette</string>
     <string name="alternatives_show">See other options (%1$d)</string>
     <string name="alternatives_hide">Hide options</string>
     <string name="preview_revise">Change my selection</string>

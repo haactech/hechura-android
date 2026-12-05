@@ -49,6 +49,7 @@ data class StyleIdeaDto(
     val priceMinMxn: Double? = null,
     val priceMaxMxn: Double? = null,
     val reference: ProductDto? = null,
+    val garmentType: String? = null,
 ) {
     fun priceRangeLabel(fromPrefix: String = "Desde", upToPrefix: String = "Hasta"): String? =
         mxnRangeLabel(priceMinMxn, priceMaxMxn, fromPrefix, upToPrefix)
@@ -174,6 +175,7 @@ private fun decodeIdeaOrNull(json: kotlinx.serialization.json.Json, element: Jso
         priceMinMxn = obj.optDouble("price_min_mxn"),
         priceMaxMxn = obj.optDouble("price_max_mxn"),
         reference = reference,
+        garmentType = obj.optString("garment_type"),
     )
 }
 
