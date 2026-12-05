@@ -309,7 +309,7 @@ fun LooksPager(
                             modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                             loading = { Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.image_loading), color = HechuraColors.TextPrimary) } },
                             error = { Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.image_failed), color = HechuraColors.TextPrimary) } })
-                        else -> Text(stringResource(if (look?.status == "failed" || look == null) R.string.image_failed else R.string.mirror_generating), color = HechuraColors.TextPrimary)
+                        else -> Text(stringResource(if (look == null || look.status == "failed" || look.status == "ready") R.string.image_failed else R.string.mirror_generating), color = HechuraColors.TextPrimary)
                     }
                 }
             }
