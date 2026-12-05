@@ -18,6 +18,8 @@ import org.hechura.app.data.HechuraException
 import org.hechura.app.data.OnboardingStore
 import org.hechura.app.domain.AnalyticsEventName
 import org.hechura.app.domain.AnalyticsResult
+import org.hechura.app.domain.MerchantLink
+import org.hechura.app.domain.merchantLinkProps
 import org.hechura.app.domain.AnalyticsStep
 import org.hechura.app.domain.analyticsErrorReason
 import org.hechura.app.domain.InviteCode
@@ -211,6 +213,16 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeSaved(id: String) {
         graph.savedLooks.remove(id)
+    }
+
+    /** A click on "Ver en tienda" from a saved look. */
+    fun onMerchantLink(sessionId: String?, productId: String?, link: MerchantLink) {
+        graph.analytics.track(
+            name = AnalyticsEventName.MERCHANT_LINK_OPENED,
+            sessionId = sessionId,
+            flowId = sessionId,
+            props = merchantLinkProps(productId, link.kind),
+        )
     }
 
     private fun text(id: Int) = getApplication<Application>().getString(id)

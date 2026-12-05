@@ -17,8 +17,10 @@ import org.hechura.app.domain.analyticsDelivery
 import org.hechura.app.domain.analyticsErrorReason
 import org.hechura.app.data.HechuraException
 import org.hechura.app.domain.analyticsOccurredAt
+import org.hechura.app.domain.MerchantLinkKind
 import org.hechura.app.domain.analyticsRetryDelayMs
 import org.hechura.app.domain.buildAnalyticsEvent
+import org.hechura.app.domain.merchantLinkProps
 import org.hechura.app.json.HechuraJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +48,44 @@ class AnalyticsTest {
         assertTrue(json.contains(""""session_type":"internal""""))
         assertTrue(json.contains(""""occurred_at":"2023-11-14T22:13:20.000Z""""))
         assertFalse(json.contains("step"))
+        assertFalse(json.contains("props"))
+    }
+
+    @Test
+    fun merchantLinkOpenedEncodesTheLinkKind() {
+        val event = buildAnalyticsEvent(
+            context = AnalyticsContext("a-install", "0.1.0", "1", AnalyticsSessionType.INTERNAL),
+            name = AnalyticsEventName.MERCHANT_LINK_OPENED,
+            eventId = "evt-link",
+            occurredAtMillis = 1_700_000_000_000L,
+            sessionId = "session-1",
+            props = merchantLinkProps("p_1", MerchantLinkKind.DIRECT_STORE),
+        )
+        val json = HechuraJson.encodeToString(org.hechura.app.domain.AnalyticsEvent.serializer(), event)
+        assertTrue(json.contains(""""name":"merchant_link_opened""""))
+        assertTrue(json.contains(""""link_kind":"direct_store""""))
+        assertTrue(json.contains(""""product_id":"p_1""""))
+        assertFalse(json.contains("https://"))
+    }
+
+    @Test
+    fun trackSendsMerchantLinkPropsThroughTheQueue() = runTest {
+        val dir = File(System.getProperty("java.io.tmpdir"), "analytics-${System.nanoTime()}").apply { mkdirs() }
+        val queue = AnalyticsQueue(File(dir, "queue.json"))
+        var posted = emptyList<org.hechura.app.domain.AnalyticsEvent>()
+        val tracker = tracker(this, queue, mutableListOf()) { events ->
+            posted = events
+            200
+        }
+        tracker.track(
+            AnalyticsEventName.MERCHANT_LINK_OPENED,
+            sessionId = "s",
+            props = merchantLinkProps("p_9", MerchantLinkKind.GOOGLE),
+        )
+        advanceUntilIdle()
+        assertEquals("google", posted.single().props?.get("link_kind"))
+        assertEquals("p_9", posted.single().props?.get("product_id"))
+        assertEquals(0, queue.size())
     }
 
     @Test

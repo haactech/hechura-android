@@ -118,6 +118,10 @@
     <string name="shopping_title">Mis looks</string>
     <string name="shopping_empty">Todavía no has guardado ningún look. Toca el corazón en el espejo y aquí lo tendrás, con sus prendas y tiendas cerca.</string>
     <string name="shopping_total">Total aproximado</string>
+    <string name="shopping_view_in_store">Ver en tienda</string>
+    <string name="shopping_available_at">Disponible en %1$s, %2$s</string>
+    <string name="shopping_available_store">Disponible en %1$s</string>
+    <string name="shopping_no_product">No encontramos un producto exacto; usa la descripción para buscarlo en tienda.</string>
     <string name="mylooks_save_label">Guardar en Mis looks</string>
     <string name="mylooks_saved_label">Guardado en Mis looks</string>
     <string name="mylooks_saved_toast">Guardado en Mis looks</string>

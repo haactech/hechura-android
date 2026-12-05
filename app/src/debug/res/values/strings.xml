@@ -6,4 +6,10 @@
     <string name="sentry_debug_missing_dsn">Falta el DSN de Sentry. Pon sentryDsn en local.properties y vuelve a instalar el debug.</string>
     <string name="sentry_debug_crash">Forzar un crash sin capturar</string>
     <string name="sentry_debug_crash_hint">Cierra la app a propósito. Sentry lo recibe como crash no capturado, con el tag test=true.</string>
+    <string name="shopping_debug_open">Prendas (debug)</string>
+    <string name="shopping_debug_title">Prendas</string>
+    <string name="shopping_debug_note">Muestra de debug, no viene del estilista. El botón abre la URL real del producto. Si no hay link, se dice la tienda y la dirección de esta muestra.</string>
+    <string name="shopping_debug_look">Dentro del look</string>
+    <string name="shopping_debug_card">Tarjeta de producto</string>
+    <string name="shopping_debug_saved">Lista guardada</string>
 </resources>
