@@ -147,3 +147,23 @@ fun buildAnalyticsEvent(
     durationMs = durationMs,
     errorReason = errorReason,
 )
+
+/**
+ * Names a failed request in the words the server accepts for error_reason,
+ * the same as the iOS app. The HTTP status goes into the reason because
+ * Android events carry no props.
+ */
+fun analyticsErrorReason(error: Throwable): String = when (error) {
+    is kotlinx.coroutines.CancellationException -> "cancelled"
+    is org.hechura.app.data.HechuraException.Server -> when (error.status) {
+        408, 504 -> "server_timeout"
+        429 -> "rate_limited"
+        in 500..599 -> "server_error_${error.status}"
+        else -> "request_rejected_${error.status}"
+    }
+    is org.hechura.app.data.HechuraException.Network ->
+        if (error.cause is java.net.SocketTimeoutException) "timeout" else "network"
+    is org.hechura.app.data.HechuraException.Decoding -> "invalid_response"
+    is org.hechura.app.data.HechuraException.Encoding -> "client_error"
+    else -> "unknown"
+}

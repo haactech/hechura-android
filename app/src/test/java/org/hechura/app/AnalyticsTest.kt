@@ -14,6 +14,8 @@ import org.hechura.app.domain.AnalyticsEventName
 import org.hechura.app.domain.AnalyticsSessionType
 import org.hechura.app.domain.PARTICIPANT_CODE
 import org.hechura.app.domain.analyticsDelivery
+import org.hechura.app.domain.analyticsErrorReason
+import org.hechura.app.data.HechuraException
 import org.hechura.app.domain.analyticsOccurredAt
 import org.hechura.app.domain.analyticsRetryDelayMs
 import org.hechura.app.domain.buildAnalyticsEvent
@@ -152,4 +154,37 @@ class AnalyticsTest {
     }
 
     private fun queueFileSibling(queue: AnalyticsQueue): File = System.getProperty("java.io.tmpdir").let { File(it) }
+
+    @Test
+    fun uploadErrorsGetAReasonTheServerAccepts() {
+        val code = Regex("^[a-z0-9_]{1,48}$")
+        val cases = mapOf(
+            HechuraException.Server(503, "") to "server_error_503",
+            HechuraException.Server(504, "") to "server_timeout",
+            HechuraException.Server(429, "") to "rate_limited",
+            HechuraException.Server(413, "") to "request_rejected_413",
+            HechuraException.Network(java.net.SocketTimeoutException()) to "timeout",
+            HechuraException.Network(java.net.UnknownHostException()) to "network",
+            HechuraException.Decoding(IllegalStateException()) to "invalid_response",
+            HechuraException.Encoding() to "client_error",
+            IllegalStateException() to "unknown",
+        )
+        for ((error, reason) in cases) {
+            assertEquals(reason, analyticsErrorReason(error))
+            assertTrue(code.matches(analyticsErrorReason(error)))
+        }
+    }
+
+    @Test
+    fun errorReasonIsEncoded() {
+        val event = buildAnalyticsEvent(
+            context = AnalyticsContext("a-install", "0.1.0", "1", AnalyticsSessionType.INTERNAL),
+            name = AnalyticsEventName.STEP_COMPLETED,
+            eventId = "evt-2",
+            occurredAtMillis = 1_700_000_000_000L,
+            errorReason = "timeout",
+        )
+        val json = HechuraJson.encodeToString(org.hechura.app.domain.AnalyticsEvent.serializer(), event)
+        assertTrue(json.contains(""""error_reason":"timeout""""))
+    }
 }
