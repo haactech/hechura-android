@@ -144,6 +144,8 @@
     <string name="preview_send_error">No pudimos enviar tu selección. Intenta de nuevo.</string>
     <string name="preview_open">Ver mis ideas</string>
     <string name="silhouette_content">Silueta de la prenda</string>
+    <string name="last_photo_use">Usar mi última foto</string>
+    <string name="last_photo_privacy">La foto se queda solo en este teléfono durante %1$d días y después se borra. Así puedes empezar otra sesión sin cámara.</string>
     <string name="alternatives_show">Ver otras opciones (%1$d)</string>
     <string name="alternatives_hide">Ocultar opciones</string>
     <string name="preview_revise">Cambiar mi selección</string>

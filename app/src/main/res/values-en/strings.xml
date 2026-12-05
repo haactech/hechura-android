@@ -144,6 +144,8 @@
     <string name="preview_send_error">We couldn\'t send your picks. Try again.</string>
     <string name="preview_open">See my ideas</string>
     <string name="silhouette_content">Garment silhouette</string>
+    <string name="last_photo_use">Use my last photo</string>
+    <string name="last_photo_privacy">The photo stays only on this phone for %1$d days, then it is deleted. You can start another session without the camera.</string>
     <string name="alternatives_show">See other options (%1$d)</string>
     <string name="alternatives_hide">Hide options</string>
     <string name="preview_revise">Change my selection</string>
