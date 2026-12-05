@@ -18,6 +18,7 @@ import org.hechura.app.data.OnboardingStore
 import org.hechura.app.domain.AnalyticsEventName
 import org.hechura.app.domain.AnalyticsResult
 import org.hechura.app.domain.AnalyticsStep
+import org.hechura.app.domain.analyticsErrorReason
 import org.hechura.app.domain.InviteCode
 import org.hechura.app.domain.onboardingStartPage
 import org.hechura.app.domain.InviteOutcome
@@ -164,6 +165,7 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
                     name = AnalyticsEventName.STEP_COMPLETED,
                     step = AnalyticsStep.PHOTO_UPLOAD,
                     result = AnalyticsResult.ERROR,
+                    errorReason = analyticsErrorReason(error),
                 )
                 uploadError = error.userFacing(getApplication(), R.string.upload_failed)
             } finally {
