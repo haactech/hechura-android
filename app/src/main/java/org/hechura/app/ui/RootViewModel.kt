@@ -32,6 +32,7 @@ sealed interface Route {
     data class Invite(val rejected: Boolean) : Route
     data object Consent : Route
     data class Onboarding(val startPage: Int, val fromHelp: Boolean) : Route
+    data object Home : Route
     data object Camera : Route
     data object Preview : Route
     data object Chat : Route
@@ -62,6 +63,8 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
     var canReuseLastPhoto by mutableStateOf(graph.lastPhoto.available())
         private set
 
+    val recommendations = graph.recent.updates
+    private val recent get() = recommendations.value
     private var savedReturn: Route = Route.Camera
     val hasUpload: Boolean get() = sessionId != null && imageUrl != null
 
@@ -117,7 +120,24 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun cameraOrOnboarding(): Route =
-        if (onboarding.hasSeen()) Route.Camera else Route.Onboarding(onboardingStartPage(fromHelp = false), fromHelp = false)
+        when {
+            !onboarding.hasSeen() -> Route.Onboarding(onboardingStartPage(fromHelp = false), fromHelp = false)
+            graph.savedLooks.hasLooks || recent != null -> Route.Home
+            else -> Route.Camera
+        }
+
+    fun newLook() = retake()
+
+    fun resumeRecommendation() {
+        val last = recent ?: return
+        photo = null
+        sessionId = last.sessionId
+        imageUrl = last.imageUrl
+        route = Route.Chat
+    }
+
+    fun togglePurchase(lookId: String, productId: String) = graph.savedLooks.togglePurchased(lookId, productId)
+
 
     fun onPhoto(bitmap: Bitmap) {
         photo = bitmap
@@ -199,7 +219,7 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeChat() {
-        route = Route.Preview
+        route = if (recent != null || graph.savedLooks.hasLooks) Route.Home else Route.Preview
     }
 
     fun openSaved() {

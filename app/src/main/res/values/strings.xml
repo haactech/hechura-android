@@ -171,4 +171,12 @@
     <string name="image_failed">Imagen no disponible</string>
     <string name="ask_hint">Compara dos looks y comparte la votación.</string>
     <string name="view_pieces">Ver prendas</string>
+    <string name="home_title">Mis looks</string>
+    <string name="home_new">Empezar un look nuevo</string>
+    <string name="home_reuse">Usar mi última foto</string>
+    <string name="home_continue">Continuar mi recomendación</string>
+    <string name="home_all">Ver todos mis guardados</string>
+    <string name="home_pending">Pendiente de comprar</string>
+    <string name="poll_load_failed">No pudimos cargar la votación.</string>
+    <string name="poll_need_two">Para pedir opinión necesitas dos looks listos de esta sesión.</string>
 </resources>

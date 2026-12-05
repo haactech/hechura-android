@@ -171,4 +171,12 @@
     <string name="image_failed">Image unavailable</string>
     <string name="ask_hint">Compare two looks and share the poll.</string>
     <string name="view_pieces">View pieces</string>
+    <string name="home_title">My looks</string>
+    <string name="home_new">Start a new look</string>
+    <string name="home_reuse">Use my last photo</string>
+    <string name="home_continue">Continue my recommendation</string>
+    <string name="home_all">View all saved looks</string>
+    <string name="home_pending">Still to buy</string>
+    <string name="poll_load_failed">Could not load the poll.</string>
+    <string name="poll_need_two">Two ready looks from this session are needed for a poll.</string>
 </resources>

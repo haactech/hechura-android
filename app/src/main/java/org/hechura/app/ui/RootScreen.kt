@@ -28,6 +28,7 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
                 startPage = route.startPage,
                 onFinish = viewModel::finishOnboarding,
             )
+            Route.Home -> LooksHome(saved, viewModel)
             Route.Camera -> CameraScreen(
                 onCapture = viewModel::onPhoto,
                 onSaved = viewModel::openSaved,

@@ -124,7 +124,21 @@ class ConversationViewModel(
     fun start() {
         if (started) return
         started = true
-        begin()
+        val recent = graph.recent.current
+        if (recent == null || recent.sessionId != sessionId) {
+            begin()
+            return
+        }
+        val response = recent.response
+        val looks = recent.looks
+        _state.value = ConversationUiState(
+            phase = ConversationPhase.FINISHED, message = response.message, turn = response.turn,
+            direction = recent.direction, selectedIdeaIds = recent.selected, previewComment = recent.comment,
+            shoppingList = response.shoppingList.orEmpty(), stores = response.stores.orEmpty(), ui = response.ui.orEmpty(),
+            looks = looks?.let(::mergeLooks).orEmpty(),
+            lookPhase = if (response.looksGenerating == true) LookPhase.READY else LookPhase.HIDDEN,
+        )
+        if (response.looksGenerating == true && looks?.allReady != true) startLookPolling()
     }
 
     fun retry() {
@@ -509,6 +523,11 @@ class ConversationViewModel(
                 stores = response.stores.orEmpty(),
             )
         }
+        if (response.isFinal && (response.looksGenerating == true || !response.shoppingList.isNullOrEmpty())) {
+            val state = _state.value
+            graph.recent.save(org.hechura.app.data.RecentRecommendation(sessionId, imageUrl, response,
+                state.direction, state.selectedIdeaIds, state.previewComment))
+        }
         val line = spokenLine(response.speech, response.message)
         if (line.isNotBlank()) runCatching { stylistVoice.speak(line) }
         if (_state.value.phase != ConversationPhase.SPEAKING) return
@@ -542,6 +561,9 @@ class ConversationViewModel(
             while (true) {
                 try {
                     val response = graph.client.looks(sessionId)
+                    graph.recent.current?.takeIf { it.sessionId == sessionId }?.let {
+                        graph.recent.save(it.copy(looks = response))
+                    }
                     val items = mergeLooks(response)
                     val ready = response.lookResults.count { it.status == "ready" }
                     val allFailed = items.isNotEmpty() && items.all { it.status == "failed" }
