@@ -261,9 +261,21 @@ enum class GuideInstruction {
     NO_PERSON, TOO_FAR, TOO_CLOSE, MOVE_RIGHT, MOVE_LEFT, STAY_STILL, HOLD_STILL
 }
 
-/** ML Kit pixels (origin top-left) into Vision space (y grows up). */
-fun mlKitToVision(x: Float, y: Float, confidence: Float, width: Float, height: Float): JointPoint {
-    val nx = (x / width).coerceIn(0f, 1f)
+/**
+ * ML Kit pixels (origin top-left) into Vision space (y grows up).
+ * The front-camera preview is mirrored; [mirrorX] flips the sample so the
+ * guide matches what the person sees.
+ */
+fun mlKitToVision(
+    x: Float,
+    y: Float,
+    confidence: Float,
+    width: Float,
+    height: Float,
+    mirrorX: Boolean = false,
+): JointPoint {
+    val sx = if (mirrorX) width - x else x
+    val nx = (sx / width).coerceIn(0f, 1f)
     val ny = 1f - (y / height).coerceIn(0f, 1f)
     return JointPoint(nx, ny, confidence)
 }
@@ -283,12 +295,13 @@ fun syntheticNeck(
     noseY: Float?,
     width: Float,
     height: Float,
+    mirrorX: Boolean = false,
 ): JointPoint {
     val midX = (leftX + rightX) / 2f
     val midY = (leftY + rightY) / 2f
     val x = if (noseX != null && noseY != null) midX + (noseX - midX) * 0.35f else midX
     val y = if (noseX != null && noseY != null) midY + (noseY - midY) * 0.35f else midY
-    return mlKitToVision(x, y, minOf(leftConfidence, rightConfidence), width, height)
+    return mlKitToVision(x, y, minOf(leftConfidence, rightConfidence), width, height, mirrorX)
 }
 
 fun guideInstruction(state: PositioningState, countdownActive: Boolean): GuideInstruction {

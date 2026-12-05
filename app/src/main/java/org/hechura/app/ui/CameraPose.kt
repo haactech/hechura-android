@@ -39,94 +39,143 @@ import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import java.util.concurrent.Executors
 import org.hechura.app.R
 import org.hechura.app.domain.BodyJoint
+import org.hechura.app.domain.CaptureLens
 import org.hechura.app.domain.GuideInstruction
 import org.hechura.app.domain.JointPoint
 import org.hechura.app.domain.PoseSample
 import org.hechura.app.domain.PositioningState
+import org.hechura.app.domain.availableLens
 import org.hechura.app.domain.guideInstruction
 import org.hechura.app.domain.mlKitToVision
 import org.hechura.app.domain.syntheticNeck
 import org.hechura.app.ui.theme.HechuraColors
 
-fun bindPoseCamera(
-    context: Context,
-    previewView: PreviewView,
-    lifecycleOwner: LifecycleOwner,
-    imageCapture: ImageCapture,
-    onFrame: (PoseSample?) -> Unit,
+/**
+ * One CameraX bind for the pose guide and the still capture. [setLens] rebinds
+ * the same preview when the person switches cameras. The front preview is
+ * mirrored, so pose samples are mirrored to match it.
+ */
+class PoseCameraSession(
+    private val context: Context,
+    private val previewView: PreviewView,
+    private val lifecycleOwner: LifecycleOwner,
+    private val imageCapture: ImageCapture,
+    private val onFrame: (PoseSample?) -> Unit,
+    private val onCameras: (hasFront: Boolean, hasBack: Boolean) -> Unit,
 ) {
-    val future = ProcessCameraProvider.getInstance(context)
-    val executor = Executors.newSingleThreadExecutor()
-    val detector = PoseDetection.getClient(
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainExecutor = androidx.core.content.ContextCompat.getMainExecutor(context)
+    private val detector = PoseDetection.getClient(
         PoseDetectorOptions.Builder()
             .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
             .build(),
     )
-    val closer = {
+    private var provider: ProcessCameraProvider? = null
+    private var preview: Preview? = null
+    private var analysis: ImageAnalysis? = null
+    private var lens = CaptureLens.BACK
+    private var bound: CaptureLens? = null
+    private var hasFront = false
+    private var hasBack = false
+
+    @Volatile
+    private var mirrorX = false
+
+    @Volatile
+    private var closed = false
+
+    fun start(initial: CaptureLens) {
+        lens = initial
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener(
+            {
+                if (closed) return@addListener
+                val opened = runCatching { future.get() }.getOrNull() ?: return@addListener
+                provider = opened
+                hasFront = runCatching { opened.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
+                hasBack = runCatching { opened.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)
+                onCameras(hasFront, hasBack)
+                lens = availableLens(lens, hasFront, hasBack)
+                bind()
+            },
+            mainExecutor,
+        )
+    }
+
+    fun setLens(next: CaptureLens) {
+        lens = availableLens(next, hasFront, hasBack)
+        if (provider == null || lens == bound) return
+        bind()
+    }
+
+    fun close() {
+        closed = true
         executor.shutdown()
         detector.close()
     }
-    previewView.tag = closer
-    future.addListener(
-        {
-            val provider = runCatching { future.get() }.getOrNull() ?: return@addListener
-            val displayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
-            imageCapture.targetRotation = displayRotation
-            val preview = Preview.Builder().build().also {
-                it.targetRotation = displayRotation
-                it.surfaceProvider = previewView.surfaceProvider
-            }
-            val analysis = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setResolutionSelector(
-                    ResolutionSelector.Builder()
-                        .setResolutionStrategy(
-                            ResolutionStrategy(Size(480, 640), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
-                        )
-                        .build(),
-                )
-                .build()
-            analysis.targetRotation = displayRotation
-            analysis.setAnalyzer(executor) { proxy ->
-                val media = proxy.image
-                if (media == null) {
-                    proxy.close()
-                    return@setAnalyzer
-                }
-                val rotation = proxy.imageInfo.rotationDegrees
-                val uprightWidth = if (rotation == 90 || rotation == 270) proxy.height else proxy.width
-                val uprightHeight = if (rotation == 90 || rotation == 270) proxy.width else proxy.height
-                val input = InputImage.fromMediaImage(media, rotation)
-                detector.process(input)
-                    .addOnSuccessListener { pose ->
-                        onFrame(pose.toSample(uprightWidth.toFloat(), uprightHeight.toFloat()))
-                    }
-                    .addOnFailureListener { onFrame(null) }
-                    .addOnCompleteListener { proxy.close() }
-            }
-            runCatching {
-                provider.unbindAll()
-                provider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    imageCapture,
-                    analysis,
-                )
-            }.onFailure {
-                runCatching {
-                    provider.unbindAll()
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        imageCapture,
+
+    private fun bind() {
+        val opened = provider ?: return
+        if (closed) return
+        val displayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+        imageCapture.targetRotation = displayRotation
+        val previewUse = preview ?: Preview.Builder().build().also {
+            it.surfaceProvider = previewView.surfaceProvider
+            preview = it
+        }
+        previewUse.targetRotation = displayRotation
+        val analysisUse = analysis ?: ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(Size(480, 640), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
                     )
+                    .build(),
+            )
+            .build()
+            .also { created ->
+                created.setAnalyzer(executor) { proxy ->
+                    val media = proxy.image
+                    if (media == null) {
+                        proxy.close()
+                        return@setAnalyzer
+                    }
+                    val rotation = proxy.imageInfo.rotationDegrees
+                    val uprightWidth = if (rotation == 90 || rotation == 270) proxy.height else proxy.width
+                    val uprightHeight = if (rotation == 90 || rotation == 270) proxy.width else proxy.height
+                    val input = InputImage.fromMediaImage(media, rotation)
+                    val mirror = mirrorX
+                    detector.process(input)
+                        .addOnSuccessListener { pose ->
+                            onFrame(pose.toSample(uprightWidth.toFloat(), uprightHeight.toFloat(), mirror))
+                        }
+                        .addOnFailureListener { onFrame(null) }
+                        .addOnCompleteListener { proxy.close() }
                 }
+                analysis = created
             }
-        },
-        androidx.core.content.ContextCompat.getMainExecutor(context),
-    )
+        analysisUse.targetRotation = displayRotation
+        mirrorX = lens == CaptureLens.FRONT
+        val selector = lens.selector()
+        val boundOk = runCatching {
+            opened.unbindAll()
+            opened.bindToLifecycle(lifecycleOwner, selector, previewUse, imageCapture, analysisUse)
+        }.isSuccess || runCatching {
+            opened.unbindAll()
+            opened.bindToLifecycle(lifecycleOwner, selector, previewUse, imageCapture)
+        }.isSuccess
+        if (boundOk) bound = lens
+    }
+
+    private fun CaptureLens.selector(): CameraSelector {
+        val facing = if (this == CaptureLens.FRONT) {
+            CameraSelector.LENS_FACING_FRONT
+        } else {
+            CameraSelector.LENS_FACING_BACK
+        }
+        return CameraSelector.Builder().requireLensFacing(facing).build()
+    }
 }
 
 /**
@@ -134,12 +183,19 @@ fun bindPoseCamera(
  * the way from the shoulder midpoint toward the nose, then flipped into
  * Vision's bottom-up coordinates.
  */
-internal fun Pose.toSample(width: Float, height: Float): PoseSample? {
+internal fun Pose.toSample(width: Float, height: Float, mirrorX: Boolean = false): PoseSample? {
     if (width <= 0f || height <= 0f || allPoseLandmarks.isEmpty()) return null
     val joints = mutableMapOf<BodyJoint, JointPoint>()
     fun put(type: Int, joint: BodyJoint) {
         val landmark = getPoseLandmark(type) ?: return
-        joints[joint] = landmarkPoint(landmark.position.x, landmark.position.y, landmark.inFrameLikelihood, width, height)
+        joints[joint] = landmarkPoint(
+            landmark.position.x,
+            landmark.position.y,
+            landmark.inFrameLikelihood,
+            width,
+            height,
+            mirrorX,
+        )
     }
     put(PoseLandmark.NOSE, BodyJoint.NOSE)
     put(PoseLandmark.LEFT_SHOULDER, BodyJoint.LEFT_SHOULDER)
@@ -163,13 +219,20 @@ internal fun Pose.toSample(width: Float, height: Float): PoseSample? {
             noseY = nose?.position?.y,
             width = width,
             height = height,
+            mirrorX = mirrorX,
         )
     }
     return PoseSample(joints, width, height)
 }
 
-private fun landmarkPoint(x: Float, y: Float, confidence: Float, width: Float, height: Float): JointPoint =
-    mlKitToVision(x, y, confidence, width, height)
+private fun landmarkPoint(
+    x: Float,
+    y: Float,
+    confidence: Float,
+    width: Float,
+    height: Float,
+    mirrorX: Boolean,
+): JointPoint = mlKitToVision(x, y, confidence, width, height, mirrorX)
 
 @Composable
 fun CameraGuideOverlay(state: PositioningState, countdownActive: Boolean, modifier: Modifier = Modifier) {
