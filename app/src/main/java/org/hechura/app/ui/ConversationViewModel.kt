@@ -21,8 +21,12 @@ import org.hechura.app.domain.AnalyticsEventName
 import org.hechura.app.domain.AnalyticsResult
 import org.hechura.app.domain.LocationStart
 import org.hechura.app.domain.STT_FINAL_TIMEOUT_MS
+import org.hechura.app.domain.SelectionMemory
 import org.hechura.app.domain.VoiceCapture
+import org.hechura.app.domain.canReviseSelection
+import org.hechura.app.domain.isStalePreviewSelection
 import org.hechura.app.domain.locationStart
+import org.hechura.app.domain.rememberSelection
 import org.hechura.app.domain.spokenLine
 import org.hechura.app.model.ChatOption
 import org.hechura.app.model.ChatRequest
@@ -202,6 +206,19 @@ class ConversationViewModel(
 
     fun closePreview() {
         _state.update { it.copy(showPreview = false) }
+    }
+
+    /**
+     * Back to the same ideas, with the marks and the comment still there.
+     * Does not upload another photo and does not ask the stylist for new ideas.
+     */
+    fun reviseSelection() {
+        _state.update { current ->
+            if (!canReviseSelection(current.phase == ConversationPhase.FINISHED, current.direction)) {
+                return@update current
+            }
+            current.copy(showPreview = true, showLooks = false, previewError = null)
+        }
     }
 
     fun sendIdeaSelection(ids: List<String>? = null, comment: String? = null) {
@@ -398,14 +415,24 @@ class ConversationViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                val message = error.userFacing(
-                    getApplication(),
-                    if (selecting) R.string.preview_send_error else R.string.error_generic,
-                )
+                val stale = (error as? HechuraException.Server)?.let {
+                    isStalePreviewSelection(it.status, it.body)
+                } == true
+                val message = if (stale) {
+                    text(R.string.preview_revise_conflict)
+                } else {
+                    error.userFacing(
+                        getApplication(),
+                        if (selecting) R.string.preview_send_error else R.string.error_generic,
+                    )
+                }
                 _state.update { current ->
                     if (selecting) {
+                        val hadRecommendation = current.shoppingList.isNotEmpty() ||
+                            current.looks.isNotEmpty() ||
+                            current.lookPhase != LookPhase.HIDDEN
                         current.copy(
-                            phase = ConversationPhase.WAITING,
+                            phase = if (hadRecommendation) ConversationPhase.FINISHED else ConversationPhase.WAITING,
                             isSendingSelection = false,
                             previewError = message,
                             showPreview = true,
@@ -438,6 +465,11 @@ class ConversationViewModel(
             )
         }
         _state.update { current ->
+            val memory = rememberSelection(
+                current = SelectionMemory(current.direction, current.selectedIdeaIds, current.previewComment),
+                preview = preview,
+                incoming = response.direction,
+            )
             current.copy(
                 phase = ConversationPhase.SPEAKING,
                 message = response.message,
@@ -445,10 +477,10 @@ class ConversationViewModel(
                 inputMode = response.inputMode,
                 options = response.options.orEmpty(),
                 ui = response.ui.orEmpty(),
-                direction = if (preview) response.direction ?: StyleDirectionDto() else null,
+                direction = memory.direction,
                 showPreview = preview,
-                selectedIdeaIds = emptySet(),
-                previewComment = "",
+                selectedIdeaIds = memory.selectedIdeaIds,
+                previewComment = memory.comment,
                 isSendingSelection = false,
                 previewError = null,
                 shoppingList = response.shoppingList.orEmpty(),
@@ -462,8 +494,22 @@ class ConversationViewModel(
             it.copy(phase = if (response.isFinal) ConversationPhase.FINISHED else ConversationPhase.WAITING)
         }
         if (response.isFinal && response.looksGenerating == true) {
-            startLookPolling()
+            restartLookPolling()
         }
+    }
+
+    /**
+     * A revised selection can ask for looks again after the first poll finished.
+     * Drop the previous outfits first so the new recommendation replaces them.
+     */
+    private fun restartLookPolling() {
+        pollingJob?.cancel()
+        pollingJob = null
+        didOpenLooks = false
+        _state.update {
+            it.copy(looks = emptyList(), showLooks = false, lookPhase = LookPhase.HIDDEN, lookTimeout = null)
+        }
+        startLookPolling()
     }
 
     private fun startLookPolling() {

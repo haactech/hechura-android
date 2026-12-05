@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Debug-only host so the camera, the upright preview, and the looks can
-         be opened without an invite code. Release builds do not merge this. -->
+    <!-- Debug-only hosts. Release builds do not merge this. -->
     <application>
         <activity
             android:name=".debug.DebugCaptureActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="portrait" />
+        <activity
+            android:name=".ui.FlowGalleryActivity"
+            android:exported="true" />
     </application>
 </manifest>

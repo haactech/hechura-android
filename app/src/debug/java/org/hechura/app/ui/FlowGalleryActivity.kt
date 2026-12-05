@@ -1,0 +1,135 @@
+package org.hechura.app.ui
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import org.hechura.app.model.ColorSwatchDto
+import org.hechura.app.model.LookItem
+import org.hechura.app.model.ProductDto
+import org.hechura.app.model.ShoppingItemDto
+import org.hechura.app.model.StyleBriefDto
+import org.hechura.app.model.StyleDirectionDto
+import org.hechura.app.model.StyleIdeaDto
+import org.hechura.app.ui.theme.HechuraTheme
+import org.hechura.app.ui.theme.TexturedBackground
+
+/**
+ * Debug-only host for the recommendation and ideas screens. A live session
+ * needs an invite code and the stylist API; this activity renders the same
+ * composables with a fixed outfit so the flow can be reviewed on a device.
+ *
+ * adb shell am start -n org.hechura.app/.ui.FlowGalleryActivity --es screen recommendation
+ * adb shell am start -n org.hechura.app/.ui.FlowGalleryActivity --es screen ideas
+ */
+class FlowGalleryActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val obsidian = Color.parseColor("#171412")
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(obsidian),
+            navigationBarStyle = SystemBarStyle.dark(obsidian),
+        )
+        val startOnIdeas = intent?.getStringExtra("screen") == "ideas"
+        setContent {
+            var ideas by remember { mutableStateOf(startOnIdeas) }
+            val state = galleryState(showIdeas = ideas)
+            HechuraTheme {
+                if (ideas) {
+                    StylePreviewSheet(
+                        state = state,
+                        onClose = { ideas = false },
+                        onToggleIdea = {},
+                        onComment = {},
+                        onSend = {},
+                        onSendNone = {},
+                    )
+                } else {
+                    TexturedBackground {
+                        FinishedPane(
+                            state = state,
+                            onSaved = {},
+                            onOpenLooks = {},
+                            onRevise = { ideas = true },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun galleryState(showIdeas: Boolean): ConversationUiState {
+    val ideas = galleryIdeas()
+    return ConversationUiState(
+        phase = ConversationPhase.FINISHED,
+        message = "Con lo que elegiste, armé un plan de lino y chino. El total cabe en tu presupuesto.",
+        direction = StyleDirectionDto(
+            brief = StyleBriefDto(
+                summary = "Cortes rectos y tonos cálidos. El negro puro te apaga.",
+                palette = listOf(ColorSwatchDto("Verde botella", "#3E5641")),
+            ),
+            ideas = ideas,
+        ),
+        selectedIdeaIds = setOf("idea_1", "idea_4", "idea_7"),
+        previewComment = "algo más casual, sin colores tan fuertes",
+        showPreview = showIdeas,
+        lookPhase = LookPhase.READY,
+        looks = listOf(
+            LookItem("l1", "Lino cálido", "Camisa y chino", "fresco", "ready", null, null, emptyList()),
+            LookItem("l2", "Saco suave", "Saco y playera", "formal", "ready", null, null, emptyList()),
+        ),
+        shoppingList = listOf(
+            ShoppingItemDto(
+                slot = "upper_body",
+                description = "Camisa de lino verde botella",
+                products = listOf(product("p1", "Camisa de lino", 890.0)),
+            ),
+            ShoppingItemDto(
+                slot = "lower_body",
+                description = "Chino recto beige",
+                products = listOf(product("p2", "Chino beige", 750.0)),
+            ),
+            ShoppingItemDto(
+                slot = "outerwear",
+                description = "Saco de lino desestructurado",
+                products = listOf(product("p3", "Saco de lino", 1490.0)),
+            ),
+        ),
+    )
+}
+
+private fun galleryIdeas(): List<StyleIdeaDto> {
+    val rows = listOf(
+        "upper_body" to listOf("Camisa de lino", "Polo de punto", "Camisa oxford"),
+        "lower_body" to listOf("Chino recto", "Pantalón de vestir", "Jeans rectos"),
+        "outerwear" to listOf("Saco de lino", "Chamarra bomber", "Sobrecamisa"),
+    )
+    return rows.flatMap { (slot, names) ->
+        names.map { name ->
+            StyleIdeaDto(
+                id = "idea_${slot}_$name",
+                slot = slot,
+                garment = name,
+                colors = listOf(ColorSwatchDto("Verde botella", "#3E5641")),
+                why = "Te queda con la paleta cálida.",
+                priceMinMxn = 600.0,
+                priceMaxMxn = 1200.0,
+            )
+        }
+    }.mapIndexed { index, idea -> idea.copy(id = "idea_${index + 1}") }
+}
+
+private fun product(id: String, title: String, price: Double) = ProductDto(
+    id = id,
+    title = title,
+    store = "Liverpool",
+    price = price,
+    currency = "MXN",
+)
