@@ -14,6 +14,8 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,14 +44,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.hechura.app.domain.CaptureCountdown
 import org.hechura.app.domain.CountdownSignal
 import org.hechura.app.domain.PoseTracker
@@ -57,6 +62,7 @@ import org.hechura.app.domain.PositioningState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -311,7 +317,21 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
         counting = countdown.active
         countLabel = countdown.remaining
     }
+    val shutter = remember { ShutterCue(context) }
+    DisposableEffect(shutter) {
+        onDispose { shutter.release() }
+    }
+    val flashAlpha = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    fun feedback() {
+        shutter.play()
+        scope.launch {
+            flashAlpha.snapTo(0.92f)
+            flashAlpha.animateTo(0f, tween(ShutterCue.FLASH_MS))
+        }
+    }
     fun capture() {
+        feedback()
         val file = File(context.cacheDir, "capture.jpg")
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         imageCapture.takePicture(
@@ -461,6 +481,9 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
                         .clickable { capture() },
                 )
             }
+        }
+        if (flashAlpha.value > 0.01f) {
+            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flashAlpha.value)))
         }
     }
 }
