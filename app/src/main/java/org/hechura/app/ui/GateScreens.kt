@@ -3,6 +3,10 @@ package org.hechura.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
@@ -82,6 +86,8 @@ import org.hechura.app.data.CameraLensStore
 import org.hechura.app.data.PhotoConsentStore
 import org.hechura.app.domain.CaptureLens
 import org.hechura.app.domain.InviteCode
+import org.hechura.app.domain.TiltGate
+import org.hechura.app.domain.pitchFromVerticalDegrees
 import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.PrimaryButton
 import org.hechura.app.ui.theme.SecondaryButton
@@ -301,6 +307,7 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
     var displacement by remember { mutableFloatStateOf(0f) }
     var counting by remember { mutableStateOf(false) }
     var countLabel by remember { mutableIntStateOf(0) }
+    var phoneLevel by remember { mutableStateOf(true) }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -351,8 +358,29 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
             },
         )
     }
-    LaunchedEffect(pose) {
-        when (countdown.onState(pose)) {
+    DisposableEffect(context) {
+        val manager = context.getSystemService(SensorManager::class.java)
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (manager == null || sensor == null) {
+            onDispose { }
+        } else {
+            val gate = TiltGate()
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val pitch = pitchFromVerticalDegrees(event.values[0], event.values[1], event.values[2]) ?: return
+                    val level = !gate.onPitch(pitch)
+                    if (level != phoneLevel) phoneLevel = level
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            onDispose { manager.unregisterListener(listener) }
+        }
+    }
+    LaunchedEffect(pose, phoneLevel) {
+        when (countdown.onState(pose, phoneLevel = phoneLevel)) {
             CountdownSignal.STARTED, CountdownSignal.CANCELLED -> syncCountdown()
             else -> Unit
         }
@@ -403,7 +431,7 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
                 (view.tag as? PoseCameraSession)?.close()
             },
         )
-        CameraGuideOverlay(state = pose, countdownActive = counting)
+        CameraGuideOverlay(state = pose, countdownActive = counting, phoneLevel = phoneLevel)
         if (showSaved) {
             Text(
                 stringResource(R.string.shopping_view),

@@ -85,12 +85,24 @@ class PoseGuideTest {
     }
 
     @Test
+    fun countdownDoesNotStartWhileThePhoneIsTilted() {
+        val countdown = CaptureCountdown()
+        assertEquals(CountdownSignal.NONE, countdown.onState(PositioningState.StillConfirmed, phoneLevel = false))
+        assertEquals(false, countdown.active)
+        assertEquals(CountdownSignal.STARTED, countdown.onState(PositioningState.StillConfirmed, phoneLevel = true))
+        assertEquals(CountdownSignal.CANCELLED, countdown.onState(PositioningState.StillConfirmed, phoneLevel = false))
+        assertEquals(false, countdown.active)
+    }
+
+    @Test
     fun instructionsMatchTheCameraCopy() {
         assertEquals(GuideInstruction.HOLD_STILL, guideInstruction(PositioningState.Aligned, countdownActive = true))
         assertEquals(GuideInstruction.MOVE_RIGHT, guideInstruction(PositioningState.OffCenter(OffCenterDirection.LEFT), false))
         assertEquals(GuideInstruction.MOVE_LEFT, guideInstruction(PositioningState.OffCenter(OffCenterDirection.RIGHT), false))
         assertEquals(GuideInstruction.STAY_STILL, guideInstruction(PositioningState.Aligned, false))
         assertEquals(GuideInstruction.NO_PERSON, guideInstruction(PositioningState.NoPerson, false))
+        assertEquals(GuideInstruction.LEVEL_PHONE, guideInstruction(PositioningState.StillConfirmed, false, phoneLevel = false))
+        assertEquals(GuideInstruction.LEVEL_PHONE, guideInstruction(PositioningState.Aligned, true, phoneLevel = false))
     }
 
     @Test

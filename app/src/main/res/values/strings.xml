@@ -31,7 +31,8 @@
     <string name="move_left">Muévete a la izquierda</string>
     <string name="stay_still">Quédate quieto…</string>
     <string name="hold_still">No te muevas…</string>
-    <string name="camera_hint">Teléfono a 105 cm · tú a 120 cm</string>
+    <string name="camera_hint">A la altura del pecho o la cintura · a unos 2 m</string>
+    <string name="level_phone">Endereza el teléfono</string>
     <string name="camera_help">Cómo tomar la foto</string>
     <string name="camera_switch_to_front">Usar la cámara frontal</string>
     <string name="camera_switch_to_back">Usar la cámara trasera</string>
@@ -46,7 +47,7 @@
     <string name="onb1_step_palette">Tu paleta</string>
     <string name="onb1_step_outfit">Tu outfit</string>
     <string name="onb2_title">Apoya el teléfono y aléjate</string>
-    <string name="onb2_body">Ponlo en una mesa o repisa, a la altura de la cintura. Párate a un metro y veinte, de frente, con buena luz.</string>
+    <string name="onb2_body">Ponlo en una mesa o repisa, a la altura del pecho o la cintura. Párate a unos dos metros, de frente, con buena luz.</string>
     <string name="onb3_title">La cámara dispara sola</string>
     <string name="onb3_body">Encuádrate en la silueta. Cuando estés en posición se pone verde y cuenta tres segundos. No tienes que tocar nada.</string>
 

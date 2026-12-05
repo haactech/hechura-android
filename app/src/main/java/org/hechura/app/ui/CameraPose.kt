@@ -235,10 +235,19 @@ private fun landmarkPoint(
 ): JointPoint = mlKitToVision(x, y, confidence, width, height, mirrorX)
 
 @Composable
-fun CameraGuideOverlay(state: PositioningState, countdownActive: Boolean, modifier: Modifier = Modifier) {
-    val instruction = guideInstruction(state, countdownActive)
+fun CameraGuideOverlay(
+    state: PositioningState,
+    countdownActive: Boolean,
+    phoneLevel: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val instruction = guideInstruction(state, countdownActive, phoneLevel)
     val aligned = instruction == GuideInstruction.STAY_STILL || instruction == GuideInstruction.HOLD_STILL
-    val ink = if (aligned) HechuraColors.Success else HechuraColors.TextPrimary
+    val ink = when {
+        !phoneLevel -> HechuraColors.Warning
+        aligned -> HechuraColors.Success
+        else -> HechuraColors.TextPrimary
+    }
     Box(modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val figureH = size.height * 0.62f
@@ -260,7 +269,7 @@ fun CameraGuideOverlay(state: PositioningState, countdownActive: Boolean, modifi
                     .background(HechuraColors.Bg.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
-            if (state == PositioningState.NoPerson && !countdownActive) {
+            if (!countdownActive) {
                 Text(
                     stringResource(R.string.camera_hint),
                     color = HechuraColors.TextSecondary,
@@ -291,6 +300,7 @@ private fun GuideInstruction.stringRes(): Int = when (this) {
     GuideInstruction.MOVE_LEFT -> R.string.move_left
     GuideInstruction.STAY_STILL -> R.string.stay_still
     GuideInstruction.HOLD_STILL -> R.string.hold_still
+    GuideInstruction.LEVEL_PHONE -> R.string.level_phone
 }
 
 private fun guideFigure(left: Float, top: Float, width: Float, height: Float): Path {

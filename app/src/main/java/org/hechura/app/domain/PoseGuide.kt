@@ -207,8 +207,9 @@ class CaptureCountdown(private val seconds: Int = PositioningConfig.COUNTDOWN_SE
         private set
     private var consumed = false
 
-    fun onState(state: PositioningState): CountdownSignal {
+    fun onState(state: PositioningState, phoneLevel: Boolean = true): CountdownSignal {
         if (consumed) return CountdownSignal.NONE
+        if (!phoneLevel) return cancel()
         return when (state) {
             PositioningState.StillConfirmed -> if (active) CountdownSignal.NONE else start()
             PositioningState.Aligned -> CountdownSignal.NONE
@@ -258,7 +259,7 @@ class CaptureCountdown(private val seconds: Int = PositioningConfig.COUNTDOWN_SE
 }
 
 enum class GuideInstruction {
-    NO_PERSON, TOO_FAR, TOO_CLOSE, MOVE_RIGHT, MOVE_LEFT, STAY_STILL, HOLD_STILL
+    NO_PERSON, TOO_FAR, TOO_CLOSE, MOVE_RIGHT, MOVE_LEFT, STAY_STILL, HOLD_STILL, LEVEL_PHONE
 }
 
 /**
@@ -304,7 +305,12 @@ fun syntheticNeck(
     return mlKitToVision(x, y, minOf(leftConfidence, rightConfidence), width, height, mirrorX)
 }
 
-fun guideInstruction(state: PositioningState, countdownActive: Boolean): GuideInstruction {
+fun guideInstruction(
+    state: PositioningState,
+    countdownActive: Boolean,
+    phoneLevel: Boolean = true,
+): GuideInstruction {
+    if (!phoneLevel) return GuideInstruction.LEVEL_PHONE
     if (countdownActive) return GuideInstruction.HOLD_STILL
     return when (state) {
         PositioningState.NoPerson -> GuideInstruction.NO_PERSON
