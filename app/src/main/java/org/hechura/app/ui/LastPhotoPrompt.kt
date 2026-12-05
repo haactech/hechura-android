@@ -19,16 +19,15 @@ import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.SecondaryButton
 
 /**
- * Sits on the camera screen, above the shutter. One tap starts a new session
- * from the photo already on the phone.
+ * Sits above the shutter and the front-camera switch, so the tilt guide,
+ * the lens button, and the shutter stay usable.
  */
 @Composable
 fun LastPhotoPrompt(onUse: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 148.dp)
+            .padding(start = 92.dp, end = 20.dp, bottom = 156.dp)
             .background(HechuraColors.Bg.copy(alpha = 0.86f), RoundedCornerShape(8.dp))
             .padding(12.dp),
     ) {
