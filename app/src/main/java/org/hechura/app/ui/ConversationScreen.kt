@@ -446,14 +446,8 @@ internal fun FinishedPane(
                     )
                 }
                 if (hasLooks) LookIndicator(state, onOpenLooks)
-                state.shoppingList.take(4).forEach { item ->
-                    val price = item.products.firstOrNull()?.let { " · $${it.price.toInt()} ${it.currency}" }.orEmpty()
-                    Text(
-                        item.displayDescription + price,
-                        color = HechuraColors.TextSecondary,
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                    )
+                state.shoppingList.forEach { item ->
+                    ShoppingItemLine(item)
                 }
                 if (state.shoppingList.isNotEmpty()) {
                     if (hasLooks) {

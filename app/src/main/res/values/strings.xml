@@ -143,6 +143,8 @@
     <string name="preview_send_comment">Enviar a tu estilista</string>
     <string name="preview_send_error">No pudimos enviar tu selección. Intenta de nuevo.</string>
     <string name="preview_open">Ver mis ideas</string>
+    <string name="alternatives_show">Ver otras opciones (%1$d)</string>
+    <string name="alternatives_hide">Ocultar opciones</string>
     <string name="preview_revise">Cambiar mi selección</string>
     <string name="preview_revise_hint">Vuelves a las mismas ideas, con lo que ya marcaste y tu comentario. No hace falta otra foto.</string>
     <string name="preview_revise_conflict">Tu selección sigue marcada. El servidor rechazó el segundo cambio en esta sesión; inténtalo de nuevo cuando acepte volver a las ideas.</string>

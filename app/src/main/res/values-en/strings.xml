@@ -143,6 +143,8 @@
     <string name="preview_send_comment">Send to your stylist</string>
     <string name="preview_send_error">We couldn\'t send your picks. Try again.</string>
     <string name="preview_open">See my ideas</string>
+    <string name="alternatives_show">See other options (%1$d)</string>
+    <string name="alternatives_hide">Hide options</string>
     <string name="preview_revise">Change my selection</string>
     <string name="preview_revise_hint">You return to the same ideas, with your picks and comment. No new photo.</string>
     <string name="preview_revise_conflict">Your picks are still marked. The server rejected a second change in this session; try again once it accepts returning to the ideas.</string>
