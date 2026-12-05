@@ -88,6 +88,7 @@ private fun ListingCard(
         priceLabel = if (product.price > 0) "$${mxnAmount(product.price)} ${product.currency}" else null,
         imageUrl = product.imageUrl,
         link = product.link,
+        zone = product.nearbyStore?.name?.takeUnless { it == product.store },
         place = garmentPlace(product.store, address, product.nearbyStore?.name),
         productId = product.id,
         onMerchantLink = onMerchantLink,

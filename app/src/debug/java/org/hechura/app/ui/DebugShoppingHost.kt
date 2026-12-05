@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,22 +52,21 @@ private const val GOOGLE_PRODUCT_URL =
 @Composable
 fun BoxScope.DebugShoppingHost() {
     var open by remember { mutableStateOf(false) }
-    if (open) {
-        DebugShoppingScreen(onClose = { open = false })
-        return
+    var shopping by remember { mutableStateOf(false) }
+    if (shopping) {
+        DebugShoppingScreen(onClose = { shopping = false })
+    } else if (open) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
+            Column(Modifier.background(HechuraColors.Bg).padding(16.dp)) {
+                DebugSentryHost()
+                org.hechura.app.ui.theme.SecondaryButton(stringResource(R.string.shopping_debug_open), onClick = { open = false; shopping = true })
+            }
+        }
+    } else {
+        androidx.compose.material3.IconButton(onClick = { open = true }, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Build, contentDescription = "Depuración", tint = HechuraColors.Brass)
+        }
     }
-    Text(
-        stringResource(R.string.shopping_debug_open),
-        color = HechuraColors.Brass,
-        fontSize = 13.sp,
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .statusBarsPadding()
-            .padding(12.dp)
-            .background(HechuraColors.Bg.copy(alpha = 0.85f))
-            .clickable { open = true }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
 }
 
 @Composable
