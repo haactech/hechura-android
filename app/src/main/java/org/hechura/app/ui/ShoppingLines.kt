@@ -14,14 +14,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.hechura.app.R
+import org.hechura.app.domain.MerchantLink
 import org.hechura.app.domain.garmentOptions
 import org.hechura.app.domain.mxnAmount
 import org.hechura.app.model.ProductDto
 import org.hechura.app.model.ShoppingItemDto
+import org.hechura.app.model.StoreDto
+import org.hechura.app.model.garmentPlace
+import org.hechura.app.model.storeAddress
 import org.hechura.app.ui.theme.HechuraColors
 
 /**
@@ -33,6 +36,8 @@ fun ShoppingItemLine(
     item: ShoppingItemDto,
     modifier: Modifier = Modifier,
     startOpen: Boolean = false,
+    stores: List<StoreDto> = emptyList(),
+    onMerchantLink: (productId: String?, link: MerchantLink) -> Unit = { _, _ -> },
 ) {
     val options = garmentOptions(item.products)
     var open by rememberSaveable(item.slot, item.description) { mutableStateOf(startOpen) }
@@ -42,45 +47,50 @@ fun ShoppingItemLine(
             label = item.displayDescription,
             modifier = Modifier.padding(end = 8.dp),
         )
-        Column(Modifier.weight(1f)) {
-        Text(item.displayDescription, color = HechuraColors.TextPrimary, fontSize = 14.sp)
-        options.chosen?.let { chosen ->
-            Text(
-                productLine(chosen),
-                color = HechuraColors.TextSecondary,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-            )
-        }
-        if (options.others.isNotEmpty()) {
-            Text(
-                stringResource(
-                    if (open) R.string.alternatives_hide else R.string.alternatives_show,
-                    options.others.size,
-                ),
-                color = HechuraColors.Accent,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .clickable { open = !open },
-            )
-            if (open) {
-                options.others.forEach { other ->
-                    Text(
-                        productLine(other),
-                        color = HechuraColors.TextSecondary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 4.dp, start = 8.dp),
-                    )
+        Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            if (options.chosen == null) {
+                Text(item.displayDescription, color = HechuraColors.TextPrimary, fontSize = 14.sp)
+                Text(stringResource(R.string.shopping_no_product), color = HechuraColors.TextTertiary, fontSize = 12.sp)
+            } else {
+                ListingCard(options.chosen, item.displayDescription, stores, onMerchantLink)
+            }
+            if (options.others.isNotEmpty()) {
+                Text(
+                    stringResource(
+                        if (open) R.string.alternatives_hide else R.string.alternatives_show,
+                        options.others.size,
+                    ),
+                    color = HechuraColors.Accent,
+                    fontSize = 13.sp,
+                    modifier = Modifier.clickable { open = !open },
+                )
+                if (open) {
+                    options.others.forEach { other ->
+                        ListingCard(other, item.displayDescription, stores, onMerchantLink)
+                    }
                 }
             }
-        }
         }
     }
 }
 
-private fun productLine(product: ProductDto): String {
-    val store = product.store.takeIf { it.isNotBlank() }
-    val price = "$${mxnAmount(product.price)} ${product.currency}"
-    return listOfNotNull(product.title, store, price).joinToString(" · ")
+@Composable
+private fun ListingCard(
+    product: ProductDto,
+    description: String,
+    stores: List<StoreDto>,
+    onMerchantLink: (productId: String?, link: MerchantLink) -> Unit,
+) {
+    val address = storeAddress(stores, product.nearbyStore?.placeId, product.store)
+    GarmentCard(
+        title = product.title.ifBlank { description },
+        store = product.store,
+        priceLabel = if (product.price > 0) "$${mxnAmount(product.price)} ${product.currency}" else null,
+        imageUrl = product.imageUrl,
+        link = product.link,
+        place = garmentPlace(product.store, address, product.nearbyStore?.name),
+        productId = product.id,
+        onMerchantLink = onMerchantLink,
+        detail = description.takeIf { it.isNotBlank() && !it.equals(product.title, ignoreCase = true) },
+    )
 }

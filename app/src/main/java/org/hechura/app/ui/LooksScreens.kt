@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,12 +54,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import org.hechura.app.R
+import org.hechura.app.domain.MerchantLink
 import org.hechura.app.domain.mxnAmount
 import org.hechura.app.domain.parseHexColor
 import org.hechura.app.model.LookItem
 import org.hechura.app.model.LookPoll
+import org.hechura.app.model.ProductDto
 import org.hechura.app.model.SavedLook
+import org.hechura.app.model.StoreDto
 import org.hechura.app.model.StyleIdeaDto
+import org.hechura.app.model.garmentPlace
+import org.hechura.app.model.lookPiecePlace
+import org.hechura.app.model.storeAddress
 import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.PrimaryButton
 import org.hechura.app.ui.theme.SecondaryButton
@@ -231,6 +239,9 @@ fun LooksPager(
     onClose: () -> Unit,
     onAsk: (() -> Unit)? = null,
     onRevise: (() -> Unit)? = null,
+    stores: List<StoreDto> = emptyList(),
+    products: List<ProductDto> = emptyList(),
+    onMerchantLink: (productId: String?, link: MerchantLink) -> Unit = { _, _ -> },
 ) {
     var compare by remember { mutableStateOf<LookItem?>(null) }
     val comparing = compare
@@ -278,8 +289,13 @@ fun LooksPager(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 looks.forEach { look ->
+                    key(look?.id ?: "original") {
                     Column(
-                        Modifier.width(300.dp).padding(bottom = 16.dp),
+                        Modifier
+                            .width(300.dp)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
@@ -311,12 +327,23 @@ fun LooksPager(
                             modifier = Modifier.padding(top = 12.dp),
                         )
                         if (look != null) {
-                            Text(look.vibe, color = HechuraColors.TextTertiary, fontSize = 13.sp)
+                            Text(look.vibe, color = HechuraColors.TextTertiary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                            val missingPiece = stringResource(R.string.looks_piece_no_product)
                             look.pieces.forEach { piece ->
-                                Text(
-                                    piece.productName ?: piece.slotDescription,
-                                    color = HechuraColors.TextSecondary,
-                                    fontSize = 13.sp,
+                                GarmentCard(
+                                    title = piece.productName ?: piece.slotDescription,
+                                    store = piece.store,
+                                    priceLabel = piece.price?.takeIf { it > 0 }?.let { "$${mxnAmount(it)} MXN" },
+                                    imageUrl = piece.productImageUrl,
+                                    link = piece.productLink,
+                                    place = lookPiecePlace(piece.productId, piece.store, products, stores),
+                                    productId = piece.productId,
+                                    onMerchantLink = onMerchantLink,
+                                    detail = piece.slotDescription.takeIf {
+                                        !piece.productName.isNullOrBlank() && !it.equals(piece.productName, ignoreCase = true)
+                                    },
+                                    unavailableNote = missingPiece,
+                                    modifier = Modifier.padding(top = 8.dp),
                                 )
                             }
                             if (look.status == "ready" && !look.finalImageUrl.isNullOrBlank()) {
@@ -346,6 +373,7 @@ fun LooksPager(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -353,7 +381,12 @@ fun LooksPager(
 }
 
 @Composable
-fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (String) -> Unit) {
+fun SavedLooksScreen(
+    looks: List<SavedLook>,
+    onClose: () -> Unit,
+    onDelete: (String) -> Unit,
+    onMerchantLink: (sessionId: String?, productId: String?, link: MerchantLink) -> Unit,
+) {
     TexturedBackground {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -398,8 +431,27 @@ fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (Str
                                         color = HechuraColors.TextPrimary,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 13.sp,
-                                        modifier = Modifier.padding(top = 4.dp),
+                                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                                     )
+                                }
+                                look.products.forEach { product ->
+                                    val address = storeAddress(look.stores, product.nearbyStore?.placeId, product.store)
+                                    GarmentCard(
+                                        title = product.title,
+                                        store = product.store,
+                                        priceLabel = if (product.price > 0) "$${mxnAmount(product.price)} ${product.currency}" else null,
+                                        imageUrl = product.imageUrl,
+                                        link = product.link,
+                                        place = garmentPlace(product.store, address, product.nearbyStore?.name),
+                                        productId = product.id,
+                                        onMerchantLink = { id, merchant -> onMerchantLink(look.sessionId, id, merchant) },
+                                        modifier = Modifier.padding(top = 8.dp),
+                                    )
+                                }
+                                val noProduct = stringResource(R.string.shopping_no_product)
+                                look.missing.forEach { name ->
+                                    Text(name, color = HechuraColors.TextPrimary, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                                    Text(noProduct, color = HechuraColors.TextTertiary, fontSize = 12.sp)
                                 }
                                 Text(
                                     stringResource(R.string.mylooks_delete),

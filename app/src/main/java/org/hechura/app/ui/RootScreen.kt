@@ -68,6 +68,7 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
                 looks = saved,
                 onClose = viewModel::closeSaved,
                 onDelete = viewModel::removeSaved,
+                onMerchantLink = viewModel::onMerchantLink,
             )
         }
         if (viewModel.route == Route.Camera && viewModel.canReuseLastPhoto) {
@@ -77,5 +78,6 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
             )
         }
         DebugSentryHost()
+        DebugShoppingHost()
     }
 }

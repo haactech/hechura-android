@@ -48,6 +48,7 @@ class AnalyticsTracker(
         result: AnalyticsResult? = null,
         durationMs: Long? = null,
         errorReason: String? = null,
+        props: Map<String, String>? = null,
     ) {
         queue.add(
             buildAnalyticsEvent(
@@ -62,6 +63,7 @@ class AnalyticsTracker(
                 result = result,
                 durationMs = durationMs,
                 errorReason = errorReason,
+                props = props,
             ),
         )
         scope.launch { drain() }

@@ -118,6 +118,10 @@
     <string name="shopping_title">My looks</string>
     <string name="shopping_empty">You have not saved any look yet. Tap the heart in the mirror and it will be here, with its pieces and nearby stores.</string>
     <string name="shopping_total">Approximate total</string>
+    <string name="shopping_view_in_store">View in store</string>
+    <string name="shopping_available_at">Available at %1$s, %2$s</string>
+    <string name="shopping_available_store">Available at %1$s</string>
+    <string name="shopping_no_product">We couldn\'t find an exact product; use the description to look for it in a store.</string>
     <string name="mylooks_save_label">Save to My looks</string>
     <string name="mylooks_saved_label">Saved to My looks</string>
     <string name="mylooks_saved_toast">Saved to My looks</string>

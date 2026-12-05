@@ -1,11 +1,8 @@
 package org.hechura.app.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,17 +30,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import kotlin.math.roundToInt
 import org.hechura.app.R
+import org.hechura.app.domain.MerchantLink
 import org.hechura.app.domain.mxnAmount
 import org.hechura.app.domain.parseHexColor
 import org.hechura.app.domain.snapTape
@@ -56,6 +51,7 @@ import org.hechura.app.model.StepsComponent
 import org.hechura.app.model.TextComponent
 import org.hechura.app.model.TextRole
 import org.hechura.app.model.UIComponent
+import org.hechura.app.model.garmentPlace
 import org.hechura.app.ui.theme.HechuraChip
 import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.PrimaryButton
@@ -70,6 +66,7 @@ fun GenerativeCanvas(
     onChip: (id: String, label: String) -> Unit,
     onSliderConfirm: (id: String, value: String) -> Unit,
     onSubmitValues: (Map<String, String>) -> Unit,
+    onMerchantLink: (productId: String?, link: MerchantLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isForm = components.any { it is UIComponent.Chips } && components.any { it is UIComponent.Slider }
@@ -118,7 +115,7 @@ fun GenerativeCanvas(
                 }
                 is UIComponent.Palette -> CanvasPalette(component.component)
                 is UIComponent.Steps -> CanvasSteps(component.component)
-                is UIComponent.ProductCard -> CanvasProduct(component.component)
+                is UIComponent.ProductCard -> CanvasProduct(component.component, onMerchantLink)
                 is UIComponent.BudgetBar -> CanvasBudget(component.component)
                 is UIComponent.Unknown -> Unit
             }
@@ -293,50 +290,22 @@ private fun CanvasSteps(component: StepsComponent) {
 }
 
 @Composable
-private fun CanvasProduct(component: ProductCardComponent) {
-    val context = LocalContext.current
-    val open = component.link?.let { link ->
-        runCatching { Uri.parse(link) }.getOrNull()?.takeIf { it.scheme == "http" || it.scheme == "https" }
-    }
-    SurfaceCard(
-        Modifier
-            .fillMaxWidth()
-            .then(if (open != null) Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, open)) } else Modifier),
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = component.imageUrl,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(4.dp)).background(HechuraColors.SurfaceRaised),
-                contentScale = ContentScale.Crop,
-            )
-            Column(Modifier.padding(start = 12.dp)) {
-                Text(component.title, color = HechuraColors.TextPrimary, fontSize = 14.sp)
-                if (component.priceMxn != null) {
-                    Text(
-                        amount(component.priceMxn, "MXN"),
-                        color = HechuraColors.TextPrimary,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                    )
-                }
-                val meta = listOfNotNull(component.store, component.nearby?.name?.takeIf { it != component.store })
-                    .joinToString(" · ")
-                if (meta.isNotEmpty()) {
-                    Text(meta, color = HechuraColors.TextTertiary, fontSize = 12.sp)
-                }
-                component.nearby?.distanceM?.let { meters ->
-                    Text(
-                        "${mxnAmount(meters)} m",
-                        color = HechuraColors.Accent,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-        }
-    }
+private fun CanvasProduct(
+    component: ProductCardComponent,
+    onMerchantLink: (productId: String?, link: MerchantLink) -> Unit,
+) {
+    val place = garmentPlace(component.store, address = null, nearbyName = component.nearby?.name)
+    GarmentCard(
+        title = component.title,
+        store = component.store,
+        priceLabel = component.priceMxn?.let { "$${mxnAmount(it)} MXN" },
+        imageUrl = component.imageUrl,
+        link = component.link,
+        place = place,
+        productId = component.productId,
+        onMerchantLink = onMerchantLink,
+        distanceLabel = component.nearby?.distanceM?.let { "${mxnAmount(it)} m" },
+    )
 }
 
 @Composable

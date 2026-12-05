@@ -107,6 +107,7 @@ data class AnalyticsEvent(
     val result: AnalyticsResult? = null,
     val durationMs: Long? = null,
     val errorReason: String? = null,
+    val props: Map<String, String>? = null,
 )
 
 @Serializable
@@ -131,6 +132,7 @@ fun buildAnalyticsEvent(
     result: AnalyticsResult? = null,
     durationMs: Long? = null,
     errorReason: String? = null,
+    props: Map<String, String>? = null,
 ): AnalyticsEvent = AnalyticsEvent(
     eventId = eventId,
     name = name,
@@ -146,6 +148,7 @@ fun buildAnalyticsEvent(
     result = result,
     durationMs = durationMs,
     errorReason = errorReason,
+    props = props?.takeIf { it.isNotEmpty() },
 )
 
 /**

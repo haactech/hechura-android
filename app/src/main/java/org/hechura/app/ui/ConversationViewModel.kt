@@ -19,6 +19,8 @@ import org.hechura.app.data.SavedLooksStore
 import org.hechura.app.data.StylistVoice
 import org.hechura.app.domain.AnalyticsEventName
 import org.hechura.app.domain.AnalyticsResult
+import org.hechura.app.domain.MerchantLink
+import org.hechura.app.domain.merchantLinkProps
 import org.hechura.app.domain.LocationStart
 import org.hechura.app.domain.STT_FINAL_TIMEOUT_MS
 import org.hechura.app.domain.SelectionMemory
@@ -234,6 +236,16 @@ class ConversationViewModel(
                 text = text.takeIf { it.isNotEmpty() },
             ),
             selecting = true,
+        )
+    }
+
+    /** A click on "Ver en tienda". The card opens the URL; this only records the click. */
+    fun onMerchantLink(productId: String?, link: MerchantLink) {
+        graph.analytics.track(
+            name = AnalyticsEventName.MERCHANT_LINK_OPENED,
+            sessionId = sessionId,
+            flowId = sessionId,
+            props = merchantLinkProps(productId, link.kind),
         )
     }
 
