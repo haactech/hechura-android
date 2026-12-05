@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.padding
@@ -64,8 +65,11 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import org.hechura.app.HechuraApplication
 import org.hechura.app.R
+import org.hechura.app.domain.mxnAmount
 import org.hechura.app.model.InputMode
 import org.hechura.app.model.LookItem
+import org.hechura.app.model.garmentPlace
+import org.hechura.app.model.storeAddress
 import org.hechura.app.ui.theme.HechuraChip
 import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.PrimaryButton
@@ -154,7 +158,14 @@ fun ConversationScreen(
                 )
                 ConversationPhase.LOADING_FIRST -> ThinkingIndicator(stringResource(R.string.thinking_first), Modifier.weight(1f))
                 ConversationPhase.ERROR -> ErrorPane(state.errorMessage.orEmpty(), viewModel::retry, Modifier.weight(1f))
-                ConversationPhase.FINISHED -> FinishedPane(state, viewModel, onSaved, Modifier.weight(1f))
+                ConversationPhase.FINISHED -> FinishedPane(
+                    state = state,
+                    onSaved = onSaved,
+                    onOpenLooks = viewModel::openLooks,
+                    onRevise = viewModel::reviseSelection,
+                    onMerchantLink = viewModel::onMerchantLink,
+                    modifier = Modifier.weight(1f),
+                )
                 ConversationPhase.THINKING -> {
                     if (photo != null || imageUrl.isNotBlank()) {
                         PhotoThumb(photo, imageUrl, Modifier.padding(horizontal = 16.dp).height(220.dp))
@@ -185,6 +196,7 @@ fun ConversationScreen(
                                 onChip = { id, label -> viewModel.selectOption(org.hechura.app.model.ChatOption(id, label)) },
                                 onSliderConfirm = viewModel::sendUIAction,
                                 onSubmitValues = viewModel::sendUIValues,
+                                onMerchantLink = viewModel::onMerchantLink,
                             )
                         } else if (state.message.isNotBlank()) {
                             Text(
@@ -220,6 +232,10 @@ fun ConversationScreen(
                 onSave = viewModel::saveLook,
                 onClose = viewModel::closeLooks,
                 onAsk = if (state.readyLooks.size >= 2) viewModel::openAsk else null,
+                onRevise = if (state.direction?.ideas?.isNotEmpty() == true) viewModel::reviseSelection else null,
+                stores = state.stores,
+                products = state.shoppingList.flatMap { it.products },
+                onMerchantLink = viewModel::onMerchantLink,
             )
         }
         if (state.showAsk) {
@@ -389,10 +405,12 @@ private fun TypedAnswer(onSend: (String) -> Unit) {
 }
 
 @Composable
-private fun FinishedPane(
+internal fun FinishedPane(
     state: ConversationUiState,
-    viewModel: ConversationViewModel,
     onSaved: () -> Unit,
+    onOpenLooks: () -> Unit,
+    onRevise: () -> Unit,
+    onMerchantLink: (String?, org.hechura.app.domain.MerchantLink) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -409,13 +427,15 @@ private fun FinishedPane(
                     onChip = { _, _ -> },
                     onSliderConfirm = { _, _ -> },
                     onSubmitValues = {},
+                    onMerchantLink = onMerchantLink,
                 )
             } else {
                 Text(state.message, color = HechuraColors.TextPrimary, fontSize = 22.sp)
             }
         }
         val hasLooks = state.lookPhase != LookPhase.HIDDEN
-        if (hasLooks || state.shoppingList.isNotEmpty()) {
+        val canRevise = state.direction?.ideas?.isNotEmpty() == true
+        if (canRevise || hasLooks || state.shoppingList.isNotEmpty()) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -424,14 +444,24 @@ private fun FinishedPane(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (hasLooks) LookIndicator(state, viewModel::openLooks)
-                state.shoppingList.take(4).forEach { item ->
-                    val price = item.products.firstOrNull()?.let { " · $${it.price.toInt()} ${it.currency}" }.orEmpty()
+                if (canRevise) {
                     Text(
-                        item.displayDescription + price,
+                        stringResource(R.string.preview_revise_hint),
                         color = HechuraColors.TextSecondary,
                         fontSize = 13.sp,
-                        maxLines = 2,
+                    )
+                    SecondaryButton(
+                        text = stringResource(R.string.preview_revise),
+                        onClick = onRevise,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (hasLooks) LookIndicator(state, onOpenLooks)
+                state.shoppingList.forEach { item ->
+                    ShoppingItemLine(
+                        item = item,
+                        stores = state.stores,
+                        onMerchantLink = onMerchantLink,
                     )
                 }
                 if (state.shoppingList.isNotEmpty()) {

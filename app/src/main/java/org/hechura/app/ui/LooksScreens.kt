@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,12 +54,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import org.hechura.app.R
+import org.hechura.app.domain.MerchantLink
 import org.hechura.app.domain.mxnAmount
 import org.hechura.app.domain.parseHexColor
 import org.hechura.app.model.LookItem
 import org.hechura.app.model.LookPoll
+import org.hechura.app.model.ProductDto
 import org.hechura.app.model.SavedLook
+import org.hechura.app.model.StoreDto
 import org.hechura.app.model.StyleIdeaDto
+import org.hechura.app.model.garmentPlace
+import org.hechura.app.model.lookPiecePlace
+import org.hechura.app.model.storeAddress
 import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.PrimaryButton
 import org.hechura.app.ui.theme.SecondaryButton
@@ -67,6 +75,26 @@ import org.hechura.app.ui.theme.TexturedBackground
 
 @Composable
 fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewModel) {
+    val noneComment = stringResource(R.string.preview_none_comment)
+    StylePreviewSheet(
+        state = state,
+        onClose = viewModel::closePreview,
+        onToggleIdea = viewModel::toggleIdea,
+        onComment = viewModel::updateComment,
+        onSend = { viewModel.sendIdeaSelection() },
+        onSendNone = { viewModel.sendIdeaSelection(ids = emptyList(), comment = noneComment) },
+    )
+}
+
+@Composable
+fun StylePreviewSheet(
+    state: ConversationUiState,
+    onClose: () -> Unit,
+    onToggleIdea: (String) -> Unit,
+    onComment: (String) -> Unit,
+    onSend: () -> Unit,
+    onSendNone: () -> Unit,
+) {
     val direction = state.direction ?: return
     val from = stringResource(R.string.preview_price_from)
     val upTo = stringResource(R.string.preview_price_up_to)
@@ -82,7 +110,7 @@ fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewMod
     TexturedBackground {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = viewModel::closePreview) {
+                IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
                 }
                 Text(
@@ -127,14 +155,14 @@ fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewMod
                             idea = idea,
                             selected = idea.id in selected,
                             price = idea.priceRangeLabel(from, upTo),
-                            onClick = { viewModel.toggleIdea(idea.id) },
+                            onClick = { onToggleIdea(idea.id) },
                         )
                     }
                 }
                 SectionLabel(stringResource(R.string.preview_comment_title))
                 TextField(
                     value = state.previewComment,
-                    onValueChange = viewModel::updateComment,
+                    onValueChange = onComment,
                     placeholder = { Text(stringResource(R.string.preview_comment_placeholder), color = HechuraColors.TextTertiary) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                     colors = TextFieldDefaults.colors(
@@ -162,15 +190,14 @@ fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewMod
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val noneComment = stringResource(R.string.preview_none_comment)
                 PrimaryButton(
                     text = if (state.isSendingSelection) stringResource(R.string.invite_checking) else sendLabel,
                     enabled = (count > 0 || comment.isNotEmpty()) && !state.isSendingSelection,
-                    onClick = { viewModel.sendIdeaSelection() },
+                    onClick = onSend,
                 )
                 SecondaryButton(
                     text = stringResource(R.string.preview_none),
-                    onClick = { viewModel.sendIdeaSelection(ids = emptyList(), comment = noneComment) },
+                    onClick = onSendNone,
                     enabled = !state.isSendingSelection,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -189,11 +216,14 @@ private fun IdeaCard(idea: StyleIdeaDto, selected: Boolean, price: String?, onCl
             .border(1.dp, if (selected) HechuraColors.Accent else HechuraColors.Stroke, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GarmentSilhouetteImage(garmentType = idea.garmentType, label = idea.garment)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(idea.garment, color = HechuraColors.TextPrimary, fontWeight = FontWeight.SemiBold)
             if (!idea.why.isNullOrBlank()) Text(idea.why, color = HechuraColors.TextSecondary, fontSize = 13.sp)
             if (price != null) {
                 Text(price, color = HechuraColors.TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+            }
             }
         }
     }
@@ -208,6 +238,10 @@ fun LooksPager(
     onSave: (LookItem) -> Boolean,
     onClose: () -> Unit,
     onAsk: (() -> Unit)? = null,
+    onRevise: (() -> Unit)? = null,
+    stores: List<StoreDto> = emptyList(),
+    products: List<ProductDto> = emptyList(),
+    onMerchantLink: (productId: String?, link: MerchantLink) -> Unit = { _, _ -> },
 ) {
     var compare by remember { mutableStateOf<LookItem?>(null) }
     val comparing = compare
@@ -225,6 +259,13 @@ fun LooksPager(
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                if (onRevise != null) {
+                    Text(
+                        stringResource(R.string.preview_revise),
+                        color = HechuraColors.Accent,
+                        modifier = Modifier.padding(end = 12.dp).clickable(onClick = onRevise),
+                    )
                 }
                 if (onAsk != null) {
                     Text(
@@ -248,8 +289,13 @@ fun LooksPager(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 looks.forEach { look ->
+                    key(look?.id ?: "original") {
                     Column(
-                        Modifier.width(300.dp).padding(bottom = 16.dp),
+                        Modifier
+                            .width(300.dp)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
@@ -281,12 +327,23 @@ fun LooksPager(
                             modifier = Modifier.padding(top = 12.dp),
                         )
                         if (look != null) {
-                            Text(look.vibe, color = HechuraColors.TextTertiary, fontSize = 13.sp)
+                            Text(look.vibe, color = HechuraColors.TextTertiary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                            val missingPiece = stringResource(R.string.looks_piece_no_product)
                             look.pieces.forEach { piece ->
-                                Text(
-                                    piece.productName ?: piece.slotDescription,
-                                    color = HechuraColors.TextSecondary,
-                                    fontSize = 13.sp,
+                                GarmentCard(
+                                    title = piece.productName ?: piece.slotDescription,
+                                    store = piece.store,
+                                    priceLabel = piece.price?.takeIf { it > 0 }?.let { "$${mxnAmount(it)} MXN" },
+                                    imageUrl = piece.productImageUrl,
+                                    link = piece.productLink,
+                                    place = lookPiecePlace(piece.productId, piece.store, products, stores),
+                                    productId = piece.productId,
+                                    onMerchantLink = onMerchantLink,
+                                    detail = piece.slotDescription.takeIf {
+                                        !piece.productName.isNullOrBlank() && !it.equals(piece.productName, ignoreCase = true)
+                                    },
+                                    unavailableNote = missingPiece,
+                                    modifier = Modifier.padding(top = 8.dp),
                                 )
                             }
                             if (look.status == "ready" && !look.finalImageUrl.isNullOrBlank()) {
@@ -316,6 +373,7 @@ fun LooksPager(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -323,7 +381,12 @@ fun LooksPager(
 }
 
 @Composable
-fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (String) -> Unit) {
+fun SavedLooksScreen(
+    looks: List<SavedLook>,
+    onClose: () -> Unit,
+    onDelete: (String) -> Unit,
+    onMerchantLink: (sessionId: String?, productId: String?, link: MerchantLink) -> Unit,
+) {
     TexturedBackground {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -368,8 +431,27 @@ fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (Str
                                         color = HechuraColors.TextPrimary,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 13.sp,
-                                        modifier = Modifier.padding(top = 4.dp),
+                                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                                     )
+                                }
+                                look.products.forEach { product ->
+                                    val address = storeAddress(look.stores, product.nearbyStore?.placeId, product.store)
+                                    GarmentCard(
+                                        title = product.title,
+                                        store = product.store,
+                                        priceLabel = if (product.price > 0) "$${mxnAmount(product.price)} ${product.currency}" else null,
+                                        imageUrl = product.imageUrl,
+                                        link = product.link,
+                                        place = garmentPlace(product.store, address, product.nearbyStore?.name),
+                                        productId = product.id,
+                                        onMerchantLink = { id, merchant -> onMerchantLink(look.sessionId, id, merchant) },
+                                        modifier = Modifier.padding(top = 8.dp),
+                                    )
+                                }
+                                val noProduct = stringResource(R.string.shopping_no_product)
+                                look.missing.forEach { name ->
+                                    Text(name, color = HechuraColors.TextPrimary, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                                    Text(noProduct, color = HechuraColors.TextTertiary, fontSize = 12.sp)
                                 }
                                 Text(
                                     stringResource(R.string.mylooks_delete),

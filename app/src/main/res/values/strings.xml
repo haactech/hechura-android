@@ -118,6 +118,10 @@
     <string name="shopping_title">Mis looks</string>
     <string name="shopping_empty">Todavía no has guardado ningún look. Toca el corazón en el espejo y aquí lo tendrás, con sus prendas y tiendas cerca.</string>
     <string name="shopping_total">Total aproximado</string>
+    <string name="shopping_view_in_store">Ver en tienda</string>
+    <string name="shopping_available_at">Disponible en %1$s, %2$s</string>
+    <string name="shopping_available_store">Disponible en %1$s</string>
+    <string name="shopping_no_product">No encontramos un producto exacto; usa la descripción para buscarlo en tienda.</string>
     <string name="mylooks_save_label">Guardar en Mis looks</string>
     <string name="mylooks_saved_label">Guardado en Mis looks</string>
     <string name="mylooks_saved_toast">Guardado en Mis looks</string>
@@ -143,6 +147,14 @@
     <string name="preview_send_comment">Enviar a tu estilista</string>
     <string name="preview_send_error">No pudimos enviar tu selección. Intenta de nuevo.</string>
     <string name="preview_open">Ver mis ideas</string>
+    <string name="silhouette_content">Silueta de la prenda</string>
+    <string name="last_photo_use">Usar mi última foto</string>
+    <string name="last_photo_privacy">La foto se queda solo en este teléfono durante %1$d días y después se borra. Así puedes empezar otra sesión sin cámara.</string>
+    <string name="alternatives_show">Ver otras opciones (%1$d)</string>
+    <string name="alternatives_hide">Ocultar opciones</string>
+    <string name="preview_revise">Cambiar mi selección</string>
+    <string name="preview_revise_hint">Vuelves a las mismas ideas, con lo que ya marcaste y tu comentario. No hace falta otra foto.</string>
+    <string name="preview_revise_conflict">Tu selección sigue marcada. El servidor rechazó el segundo cambio en esta sesión; inténtalo de nuevo cuando acepte volver a las ideas.</string>
     <string name="preview_none">Ninguna me convence</string>
     <string name="preview_none_comment">Ninguna de estas ideas me convence</string>
 

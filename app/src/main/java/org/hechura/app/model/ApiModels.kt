@@ -105,6 +105,7 @@ data class ShoppingItemDto(
     val why: String? = null,
     val priority: Int? = null,
     val products: List<ProductDto>,
+    val garmentType: String? = null,
 ) {
     val displayDescription: String get() = cleanStylistCopy(description)
 }

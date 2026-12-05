@@ -435,6 +435,34 @@ class StyleDirectionDecodingTest {
     }
 
     @Test
+    fun echoedSelectionAndCommentSurviveThePreview() {
+        val json = """
+            {"session_id":"s","phase":"preview","turn":4,"message":"Elige","input_mode":"preview","is_final":false,
+             "direction":{"ideas":[{"id":"idea_1","slot":"upper_body","garment":"Polo"}],
+              "selected":["idea_1"],"rejected":["idea_2"],"feedback":"más casual","round":2}}
+            """.trimIndent()
+        val direction = HechuraJson.decodeFromString<ChatResponse>(json).direction!!
+        assertEquals(listOf("idea_1"), direction.selected)
+        assertEquals(listOf("idea_2"), direction.rejected)
+        assertEquals("más casual", direction.feedback)
+        assertEquals(2, direction.round)
+    }
+
+    @Test
+    fun garmentTypeIsTheFixedFieldForTheSilhouette() {
+        val json = """
+            {"session_id":"s","phase":"preview","turn":3,"message":"Elige","input_mode":"preview","is_final":false,
+             "direction":{"ideas":[{"id":"idea_1","slot":"lower_body","garment":"Pantalón","garment_type":"chino"}]}}
+            """.trimIndent()
+        val idea = HechuraJson.decodeFromString<ChatResponse>(json).direction!!.ideas.single()
+        assertEquals("chino", idea.garmentType)
+        val item = HechuraJson.decodeFromString<org.hechura.app.model.ShoppingItemDto>(
+            """{"slot":"outerwear","description":"Saco","garment_type":"blazer","products":[]}""",
+        )
+        assertEquals("blazer", item.garmentType)
+    }
+
+    @Test
     fun outfitRowsComeInShirtPantsJacketOrder() {
         val groups = HechuraJson.decodeFromString<ChatResponse>(nineIdeas()).direction!!.ideasBySlot
         assertEquals(listOf("upper_body", "lower_body", "outerwear"), groups.map { it.slot })

@@ -6,4 +6,10 @@
     <string name="sentry_debug_missing_dsn">The Sentry DSN is missing. Set sentryDsn in local.properties and reinstall the debug build.</string>
     <string name="sentry_debug_crash">Force an uncaught crash</string>
     <string name="sentry_debug_crash_hint">This closes the app on purpose. Sentry receives it as an uncaught crash, tagged test=true.</string>
+    <string name="shopping_debug_open">Garments (debug)</string>
+    <string name="shopping_debug_title">Garments</string>
+    <string name="shopping_debug_note">Debug sample, not from the stylist. The button opens the real product URL. With no link, the store and address shown here are this sample.</string>
+    <string name="shopping_debug_look">Inside the look</string>
+    <string name="shopping_debug_card">Product card</string>
+    <string name="shopping_debug_saved">Saved list</string>
 </resources>
