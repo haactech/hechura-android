@@ -110,6 +110,12 @@ class ConversationViewModel(
     private var didOpenLooks = false
     private var started = false
 
+    /**
+     * One message to the stylist at a time: a double tap, or a second answer
+     * while the first is on its way, is ignored instead of sent twice.
+     */
+    private var requestInFlight = false
+
     fun start() {
         if (started) return
         started = true
@@ -381,6 +387,8 @@ class ConversationViewModel(
     }
 
     private fun send(request: ChatRequest, selecting: Boolean = false) {
+        if (requestInFlight) return
+        requestInFlight = true
         val located = request.copy(location = location.fix ?: request.location)
         _state.update { current ->
             val phase = if (current.phase == ConversationPhase.WAITING || current.phase == ConversationPhase.SPEAKING || selecting) {
@@ -394,10 +402,14 @@ class ConversationViewModel(
         viewModelScope.launch {
             try {
                 val response = graph.client.chat(sessionId, located)
+                // Free before the answer is spoken: he may answer during the voice.
+                requestInFlight = false
                 apply(response)
             } catch (error: CancellationException) {
+                requestInFlight = false
                 throw error
             } catch (error: Exception) {
+                requestInFlight = false
                 val message = error.userFacing(
                     getApplication(),
                     if (selecting) R.string.preview_send_error else R.string.error_generic,
