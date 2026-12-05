@@ -113,7 +113,6 @@ class ConversationViewModel(
     val state: StateFlow<ConversationUiState> = _state.asStateFlow()
 
     private var pollingJob: Job? = null
-    private var didOpenLooks = false
     private var started = false
 
     /**
@@ -131,7 +130,6 @@ class ConversationViewModel(
     fun retry() {
         pollingJob?.cancel()
         pollingJob = null
-        didOpenLooks = false
         _state.value = ConversationUiState()
         begin()
     }
@@ -256,7 +254,6 @@ class ConversationViewModel(
     }
 
     fun openLooks() {
-        didOpenLooks = true
         graph.analytics.trackOnce("looks:$sessionId") {
             val first = _state.value.readyLooks.firstOrNull()
             graph.analytics.track(
@@ -271,6 +268,7 @@ class ConversationViewModel(
 
     fun openAsk() {
         _state.update { it.copy(showAsk = true, pollError = null) }
+        refreshPolls()
     }
 
     fun closeAsk() {
@@ -529,7 +527,6 @@ class ConversationViewModel(
     private fun restartLookPolling() {
         pollingJob?.cancel()
         pollingJob = null
-        didOpenLooks = false
         _state.update {
             it.copy(looks = emptyList(), showLooks = false, lookPhase = LookPhase.HIDDEN, lookTimeout = null)
         }
@@ -547,26 +544,21 @@ class ConversationViewModel(
                     val response = graph.client.looks(sessionId)
                     val items = mergeLooks(response)
                     val ready = response.lookResults.count { it.status == "ready" }
-                    val allFailed = response.lookResults.all { it.status == "failed" }
+                    val allFailed = items.isNotEmpty() && items.all { it.status == "failed" }
                     if (allFailed) {
-                        _state.update { it.copy(looks = items, lookPhase = LookPhase.HIDDEN, showLooks = false) }
+                        _state.update { it.copy(looks = items, lookPhase = LookPhase.TEASER, showLooks = false) }
                         return@launch
                     }
-                    var shouldOpen = false
                     _state.update { current ->
                         val next = if (ready > 0 && current.lookPhase == LookPhase.TEASER) {
                             LookPhase.READY
                         } else {
                             current.lookPhase
                         }
-                        if (ready > 0 && current.lookPhase == LookPhase.TEASER && !didOpenLooks) {
-                            shouldOpen = true
-                        }
                         current.copy(looks = items, lookPhase = next)
                     }
-                    if (shouldOpen) scheduleAutoOpen()
                     interval = 4_000L
-                    if (response.allReady) return@launch
+                    if (response.allReady || (items.isNotEmpty() && items.all { it.status == "ready" || it.status == "failed" })) return@launch
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
@@ -580,16 +572,6 @@ class ConversationViewModel(
                 }
                 if (timeout != null) _state.update { it.copy(lookTimeout = timeout) }
                 delay(interval)
-            }
-        }
-    }
-
-    private fun scheduleAutoOpen() {
-        viewModelScope.launch {
-            delay(3_000L)
-            val current = _state.value
-            if (!didOpenLooks && !current.showLooks && !current.showPreview && current.readyLooks.isNotEmpty()) {
-                openLooks()
             }
         }
     }

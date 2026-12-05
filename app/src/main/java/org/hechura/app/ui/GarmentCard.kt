@@ -1,5 +1,8 @@
 package org.hechura.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,11 +50,13 @@ fun GarmentCard(
     detail: String? = null,
     distanceLabel: String? = null,
     unavailableNote: String? = null,
+    zone: String? = null,
 ) {
     val context = LocalContext.current
     val merchant = merchantLink(link)
     val shop = store?.trim().orEmpty()
     val where = place?.trim()?.takeIf { it.isNotEmpty() && !it.equals(shop, ignoreCase = true) }
+    var showAddress by androidx.compose.runtime.remember(where) { androidx.compose.runtime.mutableStateOf(false) }
     val openStore = stringResource(R.string.shopping_view_in_store)
     val open = {
         val page = merchant
@@ -84,7 +89,7 @@ fun GarmentCard(
                     contentScale = ContentScale.Crop,
                 )
                 Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, color = HechuraColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = HechuraColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     if (!detail.isNullOrBlank() && !detail.equals(title, ignoreCase = true)) {
                         Text(detail, color = HechuraColors.TextSecondary, fontSize = 12.sp, maxLines = 2)
                     }
@@ -97,9 +102,9 @@ fun GarmentCard(
                             fontSize = 14.sp,
                         )
                     }
-                    if (merchant != null && (shop.isNotEmpty() || where != null)) {
+                    if (merchant != null && shop.isNotEmpty()) {
                         Text(
-                            listOfNotNull(shop.takeIf { it.isNotEmpty() }, where).joinToString(" · "),
+                            shop, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             color = HechuraColors.TextSecondary,
                             fontSize = 13.sp,
                         )
@@ -114,13 +119,18 @@ fun GarmentCard(
                     }
                 }
             }
+            if (where != null) {
+                androidx.compose.material3.TextButton(onClick = { showAddress = !showAddress }) {
+                    Text(if (showAddress) where else zone ?: stringResource(R.string.shop_address), color = HechuraColors.Accent)
+                }
+            }
             if (merchant != null) {
                 PrimaryButton(text = openStore, onClick = open)
             } else {
                 val fallback = when {
-                    shop.isNotEmpty() && where != null -> stringResource(R.string.shopping_available_at, shop, where)
+
                     shop.isNotEmpty() -> stringResource(R.string.shopping_available_store, shop)
-                    where != null -> stringResource(R.string.shopping_available_store, where)
+                    where != null -> null
                     else -> unavailableNote
                 }
                 if (!fallback.isNullOrBlank()) {

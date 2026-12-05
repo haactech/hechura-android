@@ -227,7 +227,7 @@ fun ConversationScreen(
         }
         if (state.showLooks) {
             LooksPager(
-                looks = listOf(null) + state.readyLooks,
+                looks = listOf(null) + state.looks,
                 originalUrl = imageUrl,
                 photo = photo,
                 isSaved = { look -> viewModel.isSaved(look) },
@@ -420,69 +420,42 @@ internal fun FinishedPane(
     onMerchantLink: (String?, org.hechura.app.domain.MerchantLink) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier) {
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-        ) {
-            if (state.ui.isNotEmpty()) {
-                GenerativeCanvas(
-                    components = state.ui,
-                    interactive = false,
-                    onChip = { _, _ -> },
-                    onSliderConfirm = { _, _ -> },
-                    onSubmitValues = {},
-                    onMerchantLink = onMerchantLink,
-                )
-            } else {
-                Text(state.message, color = HechuraColors.TextPrimary, fontSize = 22.sp)
-            }
-        }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val hasLooks = state.lookPhase != LookPhase.HIDDEN
-        val canRevise = state.direction?.ideas?.isNotEmpty() == true
-        if (canRevise || hasLooks || state.shoppingList.isNotEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(HechuraColors.Bg)
-                    .border(width = 1.dp, color = HechuraColors.Stroke)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (canRevise) {
-                    Text(
-                        stringResource(R.string.preview_revise_hint),
-                        color = HechuraColors.TextSecondary,
-                        fontSize = 13.sp,
-                    )
-                    SecondaryButton(
-                        text = stringResource(R.string.preview_revise),
-                        onClick = onRevise,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (hasLooks) LookIndicator(state, onOpenLooks)
-                state.shoppingList.forEach { item ->
-                    ShoppingItemLine(
-                        item = item,
-                        stores = state.stores,
-                        onMerchantLink = onMerchantLink,
-                    )
-                }
-                if (state.shoppingList.isNotEmpty()) {
-                    if (hasLooks) {
-                        SecondaryButton(text = stringResource(R.string.shopping_view), onClick = onSaved, modifier = Modifier.fillMaxWidth())
-                    } else {
-                        PrimaryButton(
-                            text = stringResource(R.string.shopping_view),
-                            onClick = onSaved,
-                            container = HechuraColors.TextPrimary,
-                            content = HechuraColors.Bg,
-                        )
-                    }
-                }
+        if (hasLooks) LookIndicator(state, onOpenLooks)
+        if (state.ui.isNotEmpty()) {
+            GenerativeCanvas(
+                components = state.ui,
+                interactive = false,
+                onChip = { _, _ -> },
+                onSliderConfirm = { _, _ -> },
+                onSubmitValues = {},
+                onMerchantLink = onMerchantLink,
+            )
+        } else {
+            Text(state.message, color = HechuraColors.TextPrimary, fontSize = 22.sp)
+        }
+        if (state.direction?.ideas?.isNotEmpty() == true) {
+            SecondaryButton(text = stringResource(R.string.preview_revise), onClick = onRevise, modifier = Modifier.fillMaxWidth())
+        }
+        state.shoppingList.forEach { item ->
+            ShoppingItemLine(
+                item = item,
+                stores = state.stores,
+                onMerchantLink = onMerchantLink,
+            )
+        }
+        if (state.shoppingList.isNotEmpty()) {
+            if (hasLooks) {
+                SecondaryButton(text = stringResource(R.string.shopping_view), onClick = onSaved, modifier = Modifier.fillMaxWidth())
+            } else {
+                PrimaryButton(
+                    text = stringResource(R.string.shopping_view),
+                    onClick = onSaved,
+                    container = HechuraColors.TextPrimary,
+                    content = HechuraColors.Bg,
+                )
             }
         }
     }
@@ -492,34 +465,20 @@ internal fun FinishedPane(
 private fun LookIndicator(state: ConversationUiState, onOpen: () -> Unit) {
     val ready = state.readyLooks.size
     val total = state.looks.size
-    val generating = ready < total || total == 0
+    val pending = total == 0 || state.looks.any { it.status != "ready" && it.status != "failed" }
     val status = when {
-        state.lookTimeout != null && ready == 0 -> state.lookTimeout
-        ready == 0 -> stringResource(R.string.looks_preparing)
-        generating -> stringResource(R.string.looks_first_ready)
-        else -> stringResource(R.string.looks_all_ready)
+        ready == 0 && pending -> state.lookTimeout ?: stringResource(R.string.looks_preparing)
+        ready == total && total > 0 -> stringResource(R.string.looks_all_ready)
+        !pending && ready == 0 -> stringResource(R.string.look_failed)
+        else -> stringResource(R.string.look_count, ready, total)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(if (total > 0) total else 3) { index ->
-            Box(
-                Modifier
-                    .padding(end = 4.dp)
-                    .size(8.dp)
-                    .background(if (index < ready) HechuraColors.Accent else HechuraColors.Stroke, RoundedCornerShape(50)),
-            )
-        }
-        Text(status.orEmpty(), color = if (state.lookTimeout != null && ready == 0) HechuraColors.Warning else HechuraColors.TextSecondary, fontSize = 12.sp)
-        if (generating) {
-            CircularProgressIndicator(
-                Modifier.padding(start = 4.dp).height(16.dp),
-                color = HechuraColors.TextTertiary,
-                strokeWidth = 2.dp,
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (pending) CircularProgressIndicator(Modifier.size(20.dp), color = HechuraColors.Accent, strokeWidth = 2.dp)
+        Text(status, color = HechuraColors.TextPrimary, fontSize = 16.sp)
     }
     if (ready > 0) {
         PrimaryButton(
-            text = stringResource(if (ready > 1) R.string.looks_see_many else R.string.looks_see_one),
+            text = stringResource(R.string.looks_see_many),
             onClick = onOpen,
         )
     }

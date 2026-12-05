@@ -163,4 +163,12 @@
     <string name="slot_lower_body">Abajo</string>
     <string name="slot_footwear">Calzado</string>
     <string name="slot_accessory">Accesorio</string>
+    <string name="selection_working">Buscando prendas para tu selección…</string>
+    <string name="look_count">%1$d de %2$d looks listos</string>
+    <string name="look_failed">No pudimos preparar los looks.</string>
+    <string name="shop_address">Ver dirección</string>
+    <string name="image_loading">Descargando imagen…</string>
+    <string name="image_failed">Imagen no disponible</string>
+    <string name="ask_hint">Compara dos looks y comparte la votación.</string>
+    <string name="view_pieces">Ver prendas</string>
 </resources>

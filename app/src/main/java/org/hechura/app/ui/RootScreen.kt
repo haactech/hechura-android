@@ -77,7 +77,6 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
-        DebugSentryHost()
         DebugShoppingHost()
     }
 }

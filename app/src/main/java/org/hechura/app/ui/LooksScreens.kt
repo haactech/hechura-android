@@ -1,5 +1,22 @@
 package org.hechura.app.ui
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.SubcomposeAsyncImage
+import kotlin.math.abs
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -128,13 +145,11 @@ fun StylePreviewSheet(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (state.message.isNotBlank()) {
-                    Text(state.message, color = HechuraColors.TextPrimary, fontSize = 16.sp)
+                val summary = direction.brief?.summary?.takeIf { it.isNotBlank() } ?: state.message
+                if (summary.isNotBlank()) {
+                    Text(summary, color = HechuraColors.TextPrimary, fontSize = 16.sp)
                 }
                 direction.brief?.let { brief ->
-                    if (brief.summary.isNotBlank()) {
-                        Text(brief.summary, color = HechuraColors.TextSecondary, fontSize = 14.sp)
-                    }
                     if (brief.palette.isNotEmpty()) {
                         SectionLabel(stringResource(R.string.preview_palette))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,9 +194,7 @@ fun StylePreviewSheet(
                         .clip(RoundedCornerShape(8.dp))
                         .border(1.dp, HechuraColors.Stroke, RoundedCornerShape(8.dp)),
                 )
-                if (state.previewError != null) {
-                    Text(state.previewError, color = HechuraColors.Danger, fontSize = 13.sp)
-                }
+
             }
             Column(
                 Modifier
@@ -190,17 +203,14 @@ fun StylePreviewSheet(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PrimaryButton(
-                    text = if (state.isSendingSelection) stringResource(R.string.invite_checking) else sendLabel,
-                    enabled = (count > 0 || comment.isNotEmpty()) && !state.isSendingSelection,
-                    onClick = onSend,
-                )
-                SecondaryButton(
-                    text = stringResource(R.string.preview_none),
-                    onClick = onSendNone,
-                    enabled = !state.isSendingSelection,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (state.isSendingSelection) {
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.selection_working), color = HechuraColors.TextPrimary)
+                } else {
+                    state.previewError?.let { Text(it, color = HechuraColors.Danger) }
+                    PrimaryButton(text = sendLabel, enabled = count > 0 || comment.isNotEmpty(), onClick = onSend)
+                    SecondaryButton(text = stringResource(R.string.preview_none), onClick = onSendNone, modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -229,6 +239,7 @@ private fun IdeaCard(idea: StyleIdeaDto, selected: Boolean, price: String?, onCl
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun LooksPager(
     looks: List<LookItem?>,
@@ -243,6 +254,32 @@ fun LooksPager(
     products: List<ProductDto> = emptyList(),
     onMerchantLink: (productId: String?, link: MerchantLink) -> Unit = { _, _ -> },
 ) {
+    if (looks.isEmpty()) return
+    val pager = rememberPagerState { looks.size }
+    val current = looks.getOrNull(pager.currentPage)
+    val prefs = LocalContext.current.getSharedPreferences("mirror_hints", 0)
+    val view = LocalView.current
+    var previous by remember { mutableStateOf(pager.settledPage) }
+    var arrows by remember { mutableStateOf(!prefs.getBoolean("swiped", false)) }
+    var askHint by remember { mutableStateOf(false) }
+    val canAsk = onAsk != null && looks.count { it?.status == "ready" } >= 2
+    LaunchedEffect(canAsk) {
+        if (canAsk && !prefs.getBoolean("ask_shown", false)) {
+            askHint = true
+            prefs.edit().putBoolean("ask_shown", true).apply()
+            kotlinx.coroutines.delay(4500)
+        }
+        askHint = false
+    }
+    LaunchedEffect(pager.settledPage) {
+        if (previous != pager.settledPage) {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            previous = pager.settledPage
+            arrows = false
+            prefs.edit().putBoolean("swiped", true).apply()
+        }
+    }
+    var pieces by rememberSaveable { mutableStateOf(false) }
     var compare by remember { mutableStateOf<LookItem?>(null) }
     val comparing = compare
     if (comparing != null) {
@@ -254,129 +291,90 @@ fun LooksPager(
         )
         return
     }
+    val overlay = HechuraColors.Bg.copy(alpha = 0.85f)
+    val controlsAlpha = if (pager.isScrollInProgress) 0.35f else 1f
     TexturedBackground {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+        Box(Modifier.fillMaxSize()) {
+            HorizontalPager(state = pager, key = { looks[it]?.id ?: "original" }) { page ->
+                val look = looks[page]
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val offset = pager.currentPage - page + pager.currentPageOffsetFraction
+                    alpha = 1f - 0.35f * abs(offset).coerceAtMost(1f)
+                    translationX = size.width * offset * 0.16f
+                }, contentAlignment = Alignment.Center) {
+                    val url = if (look == null) originalUrl else look.finalImageUrl
+                    when {
+                        look == null && photo != null -> Image(photo.asImageBitmap(), stringResource(R.string.mirror_original), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        !url.isNullOrBlank() -> SubcomposeAsyncImage(model = url, contentDescription = look?.name,
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                            loading = { Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.image_loading), color = HechuraColors.TextPrimary) } },
+                            error = { Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.image_failed), color = HechuraColors.TextPrimary) } })
+                        else -> Text(stringResource(if (look == null || look.status == "failed" || look.status == "ready") R.string.image_failed else R.string.mirror_generating), color = HechuraColors.TextPrimary)
+                    }
                 }
-                if (onRevise != null) {
-                    Text(
-                        stringResource(R.string.preview_revise),
-                        color = HechuraColors.Accent,
-                        modifier = Modifier.padding(end = 12.dp).clickable(onClick = onRevise),
-                    )
-                }
-                if (onAsk != null) {
-                    Text(
-                        stringResource(R.string.poll_ask_button),
-                        color = HechuraColors.Accent,
-                        modifier = Modifier.padding(end = 12.dp).clickable(onClick = onAsk),
-                    )
-                }
-                Text(
-                    stringResource(R.string.mirror_title),
-                    color = HechuraColors.TextPrimary,
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 20.sp,
-                )
             }
-            Row(
-                Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                looks.forEach { look ->
-                    key(look?.id ?: "original") {
-                    Column(
-                        Modifier
-                            .width(300.dp)
-                            .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(460.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(HechuraColors.Surface),
-                        ) {
-                            val url = look?.finalImageUrl ?: originalUrl
-                            if (look == null && photo != null) {
-                                Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            } else if (url.isNotBlank()) {
-                                AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            }
-                            if (look != null && look.finalImageUrl == null) {
-                                Text(
-                                    stringResource(R.string.mirror_generating),
-                                    color = HechuraColors.TextSecondary,
-                                    modifier = Modifier.align(Alignment.Center).padding(16.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            look?.name ?: stringResource(R.string.mirror_original),
-                            color = HechuraColors.TextPrimary,
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 18.sp,
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
-                        if (look != null) {
-                            Text(look.vibe, color = HechuraColors.TextTertiary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
-                            val missingPiece = stringResource(R.string.looks_piece_no_product)
-                            look.pieces.forEach { piece ->
-                                GarmentCard(
-                                    title = piece.productName ?: piece.slotDescription,
-                                    store = piece.store,
-                                    priceLabel = piece.price?.takeIf { it > 0 }?.let { "$${mxnAmount(it)} MXN" },
-                                    imageUrl = piece.productImageUrl,
-                                    link = piece.productLink,
-                                    place = lookPiecePlace(piece.productId, piece.store, products, stores),
-                                    productId = piece.productId,
-                                    onMerchantLink = onMerchantLink,
-                                    detail = piece.slotDescription.takeIf {
-                                        !piece.productName.isNullOrBlank() && !it.equals(piece.productName, ignoreCase = true)
-                                    },
-                                    unavailableNote = missingPiece,
-                                    modifier = Modifier.padding(top = 8.dp),
-                                )
-                            }
-                            if (look.status == "ready" && !look.finalImageUrl.isNullOrBlank()) {
-                                Text(
-                                    stringResource(R.string.mirror_compare),
-                                    color = HechuraColors.Accent,
-                                    modifier = Modifier.padding(top = 8.dp).clickable { compare = look },
-                                )
-                            }
-                            if (look.status == "ready") {
-                                val saved = isSaved(look)
-                                Row(
-                                    Modifier.clickable(enabled = !saved) { onSave(look) }.padding(top = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                        contentDescription = stringResource(if (saved) R.string.mylooks_saved_label else R.string.mylooks_save_label),
-                                        tint = HechuraColors.Accent,
-                                    )
-                                    Text(
-                                        stringResource(if (saved) R.string.mylooks_saved_label else R.string.mylooks_save_label),
-                                        color = HechuraColors.TextPrimary,
-                                        modifier = Modifier.padding(start = 8.dp),
-                                    )
-                                }
-                            }
-                        }
+            Row(Modifier.fillMaxWidth().graphicsLayer { alpha = controlsAlpha }.background(overlay), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary) }
+                Text(current?.name ?: stringResource(R.string.mirror_original), Modifier.weight(1f),
+                    color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (current?.status == "ready") {
+                    val saved = isSaved(current)
+                    IconButton(onClick = { onSave(current) }, enabled = !saved) {
+                        Icon(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, stringResource(if (saved) R.string.mylooks_saved_label else R.string.mylooks_save_label), tint = HechuraColors.Accent)
                     }
+                    if (!current.finalImageUrl.isNullOrBlank()) IconButton(onClick = { compare = current }) {
+                        Icon(Icons.Filled.Face, stringResource(R.string.mirror_compare), tint = HechuraColors.TextPrimary)
                     }
+                }
+            }
+            if (arrows && looks.size > 1) {
+                if (pager.currentPage > 0) Text("‹", Modifier.align(Alignment.CenterStart).padding(12.dp), color = HechuraColors.TextSecondary, fontSize = 32.sp)
+                if (pager.currentPage < looks.lastIndex) Text("›", Modifier.align(Alignment.CenterEnd).padding(12.dp), color = HechuraColors.TextSecondary, fontSize = 32.sp)
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha = controlsAlpha }.background(overlay).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(looks.indices.joinToString(" ") { if (it == pager.currentPage) "●" else "○" },
+                    color = HechuraColors.TextPrimary, modifier = Modifier.clearAndSetSemantics { contentDescription = "${pager.currentPage + 1} / ${looks.size}" })
+                if (askHint && canAsk) Text(stringResource(R.string.ask_hint), color = HechuraColors.TextSecondary, fontSize = 13.sp)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.Center) {
+                    if (current?.pieces?.isNotEmpty() == true) MirrorButton(R.string.view_pieces, Icons.Filled.List) { pieces = true }
+                    if (canAsk && onAsk != null) MirrorButton(R.string.poll_ask_button, Icons.Filled.Share, onAsk)
+                    if (onRevise != null) MirrorButton(R.string.preview_revise, Icons.Filled.Edit, onRevise)
                 }
             }
         }
+    }
+    if (pieces && current != null) {
+        ModalBottomSheet(onDismissRequest = { pieces = false }, containerColor = HechuraColors.Bg) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                val missingPiece = stringResource(R.string.looks_piece_no_product)
+                current.pieces.forEach { piece ->
+                    GarmentCard(
+                        title = piece.productName ?: piece.slotDescription,
+                        store = piece.store,
+                        priceLabel = piece.price?.takeIf { it > 0 }?.let { "$${mxnAmount(it)} MXN" },
+                        imageUrl = piece.productImageUrl,
+                        link = piece.productLink,
+                        place = lookPiecePlace(piece.productId, piece.store, products, stores),
+                        productId = piece.productId,
+                        onMerchantLink = onMerchantLink,
+                        detail = piece.slotDescription.takeIf {
+                            !piece.productName.isNullOrBlank() && !it.equals(piece.productName, ignoreCase = true)
+                        },
+                        unavailableNote = missingPiece,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MirrorButton(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(horizontal = 2.dp)) {
+        Icon(icon, null, Modifier.size(16.dp), tint = HechuraColors.Accent)
+        Text(stringResource(label), Modifier.padding(start = 5.dp), color = HechuraColors.TextPrimary)
     }
 }
 
