@@ -381,6 +381,13 @@ class ConversationViewModel(
         sendText(said)
     }
 
+    fun onMicPermissionGranted() {
+        if (voice.denied) {
+            voice = voice.permissionGranted()
+            publishVoice()
+        }
+    }
+
     fun denyMic() {
         voice = voice.deniedMic()
         publishVoice()
@@ -404,7 +411,7 @@ class ConversationViewModel(
                 voiceTranscript = voice.transcript,
                 voicePending = voice.pending,
                 voiceDenied = voice.denied,
-                voiceError = if (voice.denied) text(R.string.mic_denied) else null,
+                voiceError = null,
             )
         }
     }
