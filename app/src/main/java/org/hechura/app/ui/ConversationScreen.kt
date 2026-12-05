@@ -541,12 +541,13 @@ private fun PhotoThumb(photo: Bitmap?, imageUrl: String, modifier: Modifier) {
         modifier
             .fillMaxWidth()
             .clip(shape)
+            .background(HechuraColors.Surface)
             .border(1.dp, HechuraColors.Stroke, shape),
     ) {
         if (photo != null) {
-            Image(photo.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(photo.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else {
-            AsyncImage(model = imageUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(model = imageUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
 }
