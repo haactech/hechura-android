@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -97,13 +98,16 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    emphasized: Boolean = false,
 ) {
+    val borderColor = if (emphasized && enabled) HechuraColors.Accent else HechuraColors.StrokeStrong
     Box(
         modifier
             .heightIn(min = 44.dp)
             .clip(ButtonShape)
-            .border(1.dp, HechuraColors.StrokeStrong, ButtonShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(if (emphasized) HechuraColors.Surface else Color.Transparent)
+            .border(1.dp, borderColor, ButtonShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

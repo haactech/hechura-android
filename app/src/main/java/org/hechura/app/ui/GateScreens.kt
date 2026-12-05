@@ -543,7 +543,7 @@ fun PhotoPreviewScreen(
                 Text(error, color = HechuraColors.TextPrimary, modifier = Modifier.fillMaxWidth())
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                SecondaryButton(text = stringResource(R.string.retake), onClick = onRetake, enabled = !uploading)
+                SecondaryButton(text = stringResource(R.string.retake), emphasized = true, onClick = onRetake, enabled = !uploading)
                 Box(Modifier.weight(1f)) {
                     if (uploading) {
                         CircularProgressIndicator(color = HechuraColors.OnAccent, modifier = Modifier.align(Alignment.Center))
