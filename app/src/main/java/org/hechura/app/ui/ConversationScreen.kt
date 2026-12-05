@@ -326,12 +326,12 @@ private fun VoiceAnswer(viewModel: ConversationViewModel) {
             }
             state.voiceError != null -> {
                 Text(state.voiceError.orEmpty(), color = HechuraColors.TextSecondary)
-                SecondaryButton(text = stringResource(R.string.voice_retry), onClick = viewModel::retryVoice)
+                SecondaryButton(text = stringResource(R.string.voice_retry), emphasized = true, onClick = viewModel::retryVoice)
             }
             state.voicePending != null -> {
                 Text(state.voicePending.orEmpty(), color = HechuraColors.TextPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    SecondaryButton(text = stringResource(R.string.voice_retry), onClick = viewModel::retryVoice)
+                    SecondaryButton(text = stringResource(R.string.voice_retry), emphasized = true, onClick = viewModel::retryVoice)
                     PrimaryButton(text = stringResource(R.string.voice_send), onClick = viewModel::confirmVoice, modifier = Modifier.weight(1f))
                 }
             }
