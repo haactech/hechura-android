@@ -1,5 +1,6 @@
 package org.hechura.app.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
@@ -22,6 +24,7 @@ import org.hechura.app.domain.mxnRangeLabel
 import org.hechura.app.domain.parseHexColor
 import org.hechura.app.json.HechuraJson
 
+@Serializable
 data class ColorSwatchDto(
     val name: String,
     val hex: String? = null,
@@ -30,14 +33,16 @@ data class ColorSwatchDto(
     val rgb: Rgb? get() = parseHexColor(hex)
 }
 
+@Serializable
 data class StyleBriefDto(
     val summary: String,
-    val colorSeason: String? = null,
+    @SerialName("color_season") val colorSeason: String? = null,
     val palette: List<ColorSwatchDto> = emptyList(),
     val avoid: List<ColorSwatchDto> = emptyList(),
     val silhouette: String? = null,
 )
 
+@Serializable
 data class StyleIdeaDto(
     val id: String,
     val slot: String,
@@ -46,10 +51,10 @@ data class StyleIdeaDto(
     val textures: List<String> = emptyList(),
     val fit: String? = null,
     val why: String? = null,
-    val priceMinMxn: Double? = null,
-    val priceMaxMxn: Double? = null,
+    @SerialName("price_min_mxn") val priceMinMxn: Double? = null,
+    @SerialName("price_max_mxn") val priceMaxMxn: Double? = null,
     val reference: ProductDto? = null,
-    val garmentType: String? = null,
+    @SerialName("garment_type") val garmentType: String? = null,
 ) {
     fun priceRangeLabel(fromPrefix: String = "Desde", upToPrefix: String = "Hasta"): String? =
         mxnRangeLabel(priceMinMxn, priceMaxMxn, fromPrefix, upToPrefix)
@@ -106,6 +111,12 @@ object StyleDirectionSerializer : kotlinx.serialization.KSerializer<StyleDirecti
             ?: throw SerializationException("StyleDirection requires JSON")
         jsonEncoder.encodeJsonElement(
             buildJsonObject {
+                val json = jsonEncoder.json
+                value.brief?.let { put("brief", json.encodeToJsonElement(it)) }
+                put("ideas", json.encodeToJsonElement(value.ideas))
+                value.selected?.let { put("selected", json.encodeToJsonElement(it)) }
+                value.rejected?.let { put("rejected", json.encodeToJsonElement(it)) }
+                value.chosenAt?.let { put("chosen_at", it) }
                 put("round", value.round)
                 value.feedback?.let { put("feedback", it) }
                 value.createdAt?.let { put("created_at", it) }
