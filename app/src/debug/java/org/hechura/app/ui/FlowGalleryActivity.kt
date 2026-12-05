@@ -89,17 +89,29 @@ private fun galleryState(showIdeas: Boolean): ConversationUiState {
             ShoppingItemDto(
                 slot = "upper_body",
                 description = "Camisa de lino verde botella",
-                products = listOf(product("p1", "Camisa de lino", 890.0)),
+                products = listOf(
+                    product("p1", "Camisa de lino", 890.0, "Liverpool"),
+                    product("p1b", "Camisa de lino manga larga", 760.0, "Zara"),
+                    product("p1c", "Camisa de lino relaxed", 980.0, "Palacio de Hierro"),
+                ),
             ),
             ShoppingItemDto(
                 slot = "lower_body",
                 description = "Chino recto beige",
-                products = listOf(product("p2", "Chino beige", 750.0)),
+                products = listOf(
+                    product("p2", "Chino beige", 750.0, "Liverpool"),
+                    product("p2b", "Chino de algodón", 690.0, "H&M"),
+                    product("p2c", "Pantalón chino slim", 820.0, "C&A"),
+                ),
             ),
             ShoppingItemDto(
                 slot = "outerwear",
                 description = "Saco de lino desestructurado",
-                products = listOf(product("p3", "Saco de lino", 1490.0)),
+                products = listOf(
+                    product("p3", "Saco de lino", 1490.0, "Palacio de Hierro"),
+                    product("p3b", "Saco desestructurado", 1320.0, "Zara"),
+                    product("p3c", "Blazer de lino", 1680.0, "Liverpool"),
+                ),
             ),
         ),
     )
@@ -126,10 +138,10 @@ private fun galleryIdeas(): List<StyleIdeaDto> {
     }.mapIndexed { index, idea -> idea.copy(id = "idea_${index + 1}") }
 }
 
-private fun product(id: String, title: String, price: Double) = ProductDto(
+private fun product(id: String, title: String, price: Double, store: String = "Liverpool") = ProductDto(
     id = id,
     title = title,
-    store = "Liverpool",
+    store = store,
     price = price,
     currency = "MXN",
 )
