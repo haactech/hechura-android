@@ -33,6 +33,8 @@
     <string name="hold_still">No te muevas…</string>
     <string name="camera_hint">Teléfono a 105 cm · tú a 120 cm</string>
     <string name="camera_help">Cómo tomar la foto</string>
+    <string name="camera_switch_to_front">Usar la cámara frontal</string>
+    <string name="camera_switch_to_back">Usar la cámara trasera</string>
 
     <string name="onb_skip">Saltar</string>
     <string name="onb_next">Siguiente</string>

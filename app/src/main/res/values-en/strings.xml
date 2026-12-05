@@ -33,6 +33,8 @@
     <string name="hold_still">Hold still…</string>
     <string name="camera_hint">Phone at 105 cm · you at 120 cm</string>
     <string name="camera_help">How to take the photo</string>
+    <string name="camera_switch_to_front">Use the front camera</string>
+    <string name="camera_switch_to_back">Use the back camera</string>
 
     <string name="onb_skip">Skip</string>
     <string name="onb_next">Next</string>

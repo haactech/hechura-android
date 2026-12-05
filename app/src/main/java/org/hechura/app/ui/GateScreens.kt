@@ -18,6 +18,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,7 +72,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import org.hechura.app.R
+import org.hechura.app.data.CameraLensStore
 import org.hechura.app.data.PhotoConsentStore
+import org.hechura.app.domain.CaptureLens
 import org.hechura.app.domain.InviteCode
 import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.ui.theme.PrimaryButton
@@ -281,6 +286,9 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    val lensStore = remember { CameraLensStore(context) }
+    var lens by remember { mutableStateOf(lensStore.current()) }
+    var canSwitch by remember { mutableStateOf(false) }
     val tracker = remember { PoseTracker() }
     val countdown = remember { CaptureCountdown() }
     var pose by remember { mutableStateOf<PositioningState>(PositioningState.NoPerson) }
@@ -349,24 +357,30 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
         AndroidView(
             factory = { ctx ->
                 PreviewView(ctx).also { previewView ->
-                    bindPoseCamera(
+                    val session = PoseCameraSession(
                         context = ctx,
                         previewView = previewView,
                         lifecycleOwner = lifecycleOwner,
                         imageCapture = imageCapture,
                         onFrame = { sample ->
-                            if (!poseUpdates.get()) return@bindPoseCamera
+                            if (!poseUpdates.get()) return@PoseCameraSession
                             tracker.onCameraFrame(sample)
                             pose = tracker.confirmed
                             displacement = tracker.displacement
                         },
+                        onCameras = { front, back -> canSwitch = front && back },
                     )
+                    previewView.tag = session
+                    session.start(lens)
                 }
+            },
+            update = { previewView ->
+                (previewView.tag as? PoseCameraSession)?.setLens(lens)
             },
             modifier = Modifier.fillMaxSize(),
             onRelease = { view ->
                 poseUpdates.set(false)
-                (view.tag as? () -> Unit)?.invoke()
+                (view.tag as? PoseCameraSession)?.close()
             },
         )
         CameraGuideOverlay(state = pose, countdownActive = counting)
@@ -395,6 +409,37 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
             contentAlignment = Alignment.Center,
         ) {
             Text("?", color = HechuraColors.TextPrimary, fontSize = 20.sp)
+        }
+        if (canSwitch) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(start = 28.dp, bottom = 52.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(HechuraColors.Bg.copy(alpha = 0.6f))
+                    .border(1.dp, HechuraColors.StrokeStrong, CircleShape)
+                    .clickable {
+                        val next = lens.toggled()
+                        lensStore.save(next)
+                        tracker.reset()
+                        countdown.reset()
+                        syncCountdown()
+                        pose = PositioningState.NoPerson
+                        displacement = 0f
+                        lens = next
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Cameraswitch,
+                    contentDescription = stringResource(
+                        if (lens == CaptureLens.FRONT) R.string.camera_switch_to_back else R.string.camera_switch_to_front,
+                    ),
+                    tint = HechuraColors.TextPrimary,
+                )
+            }
         }
         Box(
             Modifier
