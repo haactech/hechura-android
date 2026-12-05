@@ -27,6 +27,7 @@ class AppGraph(context: Context) {
     val inviteStore = InviteCodeStore(context)
     val consentStore = PhotoConsentStore(context)
     val savedLooks = SavedLooksStore(context.filesDir)
+    val recent = org.hechura.app.data.RecentRecommendationStore(context)
     val lastPhoto = LastPhotoStore(context.filesDir, LAST_PHOTO_RETENTION_MS)
 
     private val unauthorized = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -37,6 +38,7 @@ class AppGraph(context: Context) {
         inviteCode = { inviteStore.current() },
         onUnauthorized = {
             inviteStore.clear()
+            recent.clear()
             unauthorized.tryEmit(Unit)
         },
         crashReporter = crashReporter,
