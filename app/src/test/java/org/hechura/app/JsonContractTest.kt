@@ -435,6 +435,20 @@ class StyleDirectionDecodingTest {
     }
 
     @Test
+    fun echoedSelectionAndCommentSurviveThePreview() {
+        val json = """
+            {"session_id":"s","phase":"preview","turn":4,"message":"Elige","input_mode":"preview","is_final":false,
+             "direction":{"ideas":[{"id":"idea_1","slot":"upper_body","garment":"Polo"}],
+              "selected":["idea_1"],"rejected":["idea_2"],"feedback":"más casual","round":2}}
+            """.trimIndent()
+        val direction = HechuraJson.decodeFromString<ChatResponse>(json).direction!!
+        assertEquals(listOf("idea_1"), direction.selected)
+        assertEquals(listOf("idea_2"), direction.rejected)
+        assertEquals("más casual", direction.feedback)
+        assertEquals(2, direction.round)
+    }
+
+    @Test
     fun outfitRowsComeInShirtPantsJacketOrder() {
         val groups = HechuraJson.decodeFromString<ChatResponse>(nineIdeas()).direction!!.ideasBySlot
         assertEquals(listOf("upper_body", "lower_body", "outerwear"), groups.map { it.slot })

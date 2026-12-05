@@ -67,6 +67,26 @@ import org.hechura.app.ui.theme.TexturedBackground
 
 @Composable
 fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewModel) {
+    val noneComment = stringResource(R.string.preview_none_comment)
+    StylePreviewSheet(
+        state = state,
+        onClose = viewModel::closePreview,
+        onToggleIdea = viewModel::toggleIdea,
+        onComment = viewModel::updateComment,
+        onSend = { viewModel.sendIdeaSelection() },
+        onSendNone = { viewModel.sendIdeaSelection(ids = emptyList(), comment = noneComment) },
+    )
+}
+
+@Composable
+fun StylePreviewSheet(
+    state: ConversationUiState,
+    onClose: () -> Unit,
+    onToggleIdea: (String) -> Unit,
+    onComment: (String) -> Unit,
+    onSend: () -> Unit,
+    onSendNone: () -> Unit,
+) {
     val direction = state.direction ?: return
     val from = stringResource(R.string.preview_price_from)
     val upTo = stringResource(R.string.preview_price_up_to)
@@ -82,7 +102,7 @@ fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewMod
     TexturedBackground {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = viewModel::closePreview) {
+                IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
                 }
                 Text(
@@ -127,14 +147,14 @@ fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewMod
                             idea = idea,
                             selected = idea.id in selected,
                             price = idea.priceRangeLabel(from, upTo),
-                            onClick = { viewModel.toggleIdea(idea.id) },
+                            onClick = { onToggleIdea(idea.id) },
                         )
                     }
                 }
                 SectionLabel(stringResource(R.string.preview_comment_title))
                 TextField(
                     value = state.previewComment,
-                    onValueChange = viewModel::updateComment,
+                    onValueChange = onComment,
                     placeholder = { Text(stringResource(R.string.preview_comment_placeholder), color = HechuraColors.TextTertiary) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                     colors = TextFieldDefaults.colors(
@@ -162,15 +182,14 @@ fun StylePreviewSheet(state: ConversationUiState, viewModel: ConversationViewMod
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val noneComment = stringResource(R.string.preview_none_comment)
                 PrimaryButton(
                     text = if (state.isSendingSelection) stringResource(R.string.invite_checking) else sendLabel,
                     enabled = (count > 0 || comment.isNotEmpty()) && !state.isSendingSelection,
-                    onClick = { viewModel.sendIdeaSelection() },
+                    onClick = onSend,
                 )
                 SecondaryButton(
                     text = stringResource(R.string.preview_none),
-                    onClick = { viewModel.sendIdeaSelection(ids = emptyList(), comment = noneComment) },
+                    onClick = onSendNone,
                     enabled = !state.isSendingSelection,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -208,6 +227,7 @@ fun LooksPager(
     onSave: (LookItem) -> Boolean,
     onClose: () -> Unit,
     onAsk: (() -> Unit)? = null,
+    onRevise: (() -> Unit)? = null,
 ) {
     var compare by remember { mutableStateOf<LookItem?>(null) }
     val comparing = compare
@@ -225,6 +245,13 @@ fun LooksPager(
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.preview_close), tint = HechuraColors.TextPrimary)
+                }
+                if (onRevise != null) {
+                    Text(
+                        stringResource(R.string.preview_revise),
+                        color = HechuraColors.Accent,
+                        modifier = Modifier.padding(end = 12.dp).clickable(onClick = onRevise),
+                    )
                 }
                 if (onAsk != null) {
                     Text(

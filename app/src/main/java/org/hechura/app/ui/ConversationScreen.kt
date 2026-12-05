@@ -154,7 +154,13 @@ fun ConversationScreen(
                 )
                 ConversationPhase.LOADING_FIRST -> ThinkingIndicator(stringResource(R.string.thinking_first), Modifier.weight(1f))
                 ConversationPhase.ERROR -> ErrorPane(state.errorMessage.orEmpty(), viewModel::retry, Modifier.weight(1f))
-                ConversationPhase.FINISHED -> FinishedPane(state, viewModel, onSaved, Modifier.weight(1f))
+                ConversationPhase.FINISHED -> FinishedPane(
+                    state = state,
+                    onSaved = onSaved,
+                    onOpenLooks = viewModel::openLooks,
+                    onRevise = viewModel::reviseSelection,
+                    modifier = Modifier.weight(1f),
+                )
                 ConversationPhase.THINKING -> {
                     if (photo != null || imageUrl.isNotBlank()) {
                         PhotoThumb(photo, imageUrl, Modifier.padding(horizontal = 16.dp).height(220.dp))
@@ -220,6 +226,7 @@ fun ConversationScreen(
                 onSave = viewModel::saveLook,
                 onClose = viewModel::closeLooks,
                 onAsk = if (state.readyLooks.size >= 2) viewModel::openAsk else null,
+                onRevise = if (state.direction?.ideas?.isNotEmpty() == true) viewModel::reviseSelection else null,
             )
         }
         if (state.showAsk) {
@@ -389,10 +396,11 @@ private fun TypedAnswer(onSend: (String) -> Unit) {
 }
 
 @Composable
-private fun FinishedPane(
+internal fun FinishedPane(
     state: ConversationUiState,
-    viewModel: ConversationViewModel,
     onSaved: () -> Unit,
+    onOpenLooks: () -> Unit,
+    onRevise: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -415,7 +423,8 @@ private fun FinishedPane(
             }
         }
         val hasLooks = state.lookPhase != LookPhase.HIDDEN
-        if (hasLooks || state.shoppingList.isNotEmpty()) {
+        val canRevise = state.direction?.ideas?.isNotEmpty() == true
+        if (canRevise || hasLooks || state.shoppingList.isNotEmpty()) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -424,7 +433,19 @@ private fun FinishedPane(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (hasLooks) LookIndicator(state, viewModel::openLooks)
+                if (canRevise) {
+                    Text(
+                        stringResource(R.string.preview_revise_hint),
+                        color = HechuraColors.TextSecondary,
+                        fontSize = 13.sp,
+                    )
+                    SecondaryButton(
+                        text = stringResource(R.string.preview_revise),
+                        onClick = onRevise,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (hasLooks) LookIndicator(state, onOpenLooks)
                 state.shoppingList.take(4).forEach { item ->
                     val price = item.products.firstOrNull()?.let { " · $${it.price.toInt()} ${it.currency}" }.orEmpty()
                     Text(
