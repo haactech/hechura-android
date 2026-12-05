@@ -427,7 +427,7 @@ internal fun FinishedPane(
                     onChip = { _, _ -> },
                     onSliderConfirm = { _, _ -> },
                     onSubmitValues = {},
-                    onMerchantLink = viewModel::onMerchantLink,
+                    onMerchantLink = onMerchantLink,
                 )
             } else {
                 Text(state.message, color = HechuraColors.TextPrimary, fontSize = 22.sp)
