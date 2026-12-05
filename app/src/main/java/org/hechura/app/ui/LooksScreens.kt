@@ -261,9 +261,9 @@ fun LooksPager(
                         ) {
                             val url = look?.finalImageUrl ?: originalUrl
                             if (look == null && photo != null) {
-                                Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             } else if (url.isNotBlank()) {
-                                AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             }
                             if (look != null && look.finalImageUrl == null) {
                                 Text(
@@ -350,8 +350,12 @@ fun SavedLooksScreen(looks: List<SavedLook>, onClose: () -> Unit, onDelete: (Str
                                     AsyncImage(
                                         model = url,
                                         contentDescription = null,
-                                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)),
-                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(180.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(HechuraColors.Surface),
+                                        contentScale = ContentScale.Fit,
                                     )
                                 }
                                 Text(look.name, color = HechuraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
@@ -505,8 +509,8 @@ private fun BeforeAfterScreen(
 private fun PhotoFill(url: String?, bitmap: Bitmap?, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(HechuraColors.Surface)) {
         when {
-            bitmap != null -> Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            !url.isNullOrBlank() -> AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            bitmap != null -> Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            !url.isNullOrBlank() -> AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
 }

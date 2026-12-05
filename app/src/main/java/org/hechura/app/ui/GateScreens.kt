@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
 import android.util.Size
@@ -69,7 +68,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.max
 import org.hechura.app.R
 import org.hechura.app.data.PhotoConsentStore
 import org.hechura.app.domain.InviteCode
@@ -313,9 +311,9 @@ fun CameraScreen(onCapture: (Bitmap) -> Unit, onSaved: () -> Unit, showSaved: Bo
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    val decoded = BitmapFactory.decodeFile(file.absolutePath)
+                    val decoded = decodeCaptureJpeg(file)
                     file.delete()
-                    if (decoded != null) onCapture(downscale(decoded))
+                    if (decoded != null) onCapture(decoded)
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -463,18 +461,6 @@ fun PhotoPreviewScreen(
             }
         }
     }
-}
-
-private fun downscale(bitmap: Bitmap, maxEdge: Int = 2000): Bitmap {
-    val edge = max(bitmap.width, bitmap.height)
-    if (edge <= maxEdge) return bitmap
-    val scale = maxEdge.toFloat() / edge
-    return Bitmap.createScaledBitmap(
-        bitmap,
-        (bitmap.width * scale).toInt().coerceAtLeast(1),
-        (bitmap.height * scale).toInt().coerceAtLeast(1),
-        true,
-    )
 }
 
 internal fun openUrl(context: android.content.Context, url: String) {

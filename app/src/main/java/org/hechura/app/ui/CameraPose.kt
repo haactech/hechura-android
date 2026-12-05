@@ -2,6 +2,7 @@ package org.hechura.app.ui
 
 import android.content.Context
 import android.util.Size
+import android.view.Surface
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -69,7 +70,12 @@ fun bindPoseCamera(
     future.addListener(
         {
             val provider = runCatching { future.get() }.getOrNull() ?: return@addListener
-            val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+            val displayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+            imageCapture.targetRotation = displayRotation
+            val preview = Preview.Builder().build().also {
+                it.targetRotation = displayRotation
+                it.surfaceProvider = previewView.surfaceProvider
+            }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setResolutionSelector(
@@ -80,6 +86,7 @@ fun bindPoseCamera(
                         .build(),
                 )
                 .build()
+            analysis.targetRotation = displayRotation
             analysis.setAnalyzer(executor) { proxy ->
                 val media = proxy.image
                 if (media == null) {
