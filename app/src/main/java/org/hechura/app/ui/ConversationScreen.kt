@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -276,8 +278,7 @@ private fun WaitingInput(state: ConversationUiState, viewModel: ConversationView
                 }
             }
         }
-        InputMode.VOICE -> VoiceAnswer(viewModel)
-        InputMode.UI -> {
+        InputMode.VOICE, InputMode.UI -> {
             VoiceAnswer(viewModel)
             TypedAnswer(viewModel::sendText)
         }
@@ -299,20 +300,22 @@ private fun WaitingInput(state: ConversationUiState, viewModel: ConversationView
 private fun VoiceAnswer(viewModel: ConversationViewModel) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
-    var micGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED,
-        )
+    fun hasMicPermission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    var micGranted by remember { mutableStateOf(hasMicPermission()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        micGranted = hasMicPermission()
+        if (micGranted) viewModel.onMicPermissionGranted()
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micGranted = granted
-        if (!granted) viewModel.denyMic()
+        if (granted) viewModel.onMicPermissionGranted() else viewModel.denyMic()
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         when {
-            state.voiceDenied || state.voiceError != null -> {
-                Text(state.voiceError ?: stringResource(R.string.mic_denied), color = HechuraColors.TextSecondary, textAlign = TextAlign.Center)
+            state.voiceDenied && !micGranted -> {
+                Text(stringResource(R.string.mic_denied), color = HechuraColors.TextSecondary, textAlign = TextAlign.Center)
                 PrimaryButton(text = stringResource(R.string.open_settings), onClick = {
                     context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -320,6 +323,10 @@ private fun VoiceAnswer(viewModel: ConversationViewModel) {
                         },
                     )
                 })
+            }
+            state.voiceError != null -> {
+                Text(state.voiceError.orEmpty(), color = HechuraColors.TextSecondary)
+                SecondaryButton(text = stringResource(R.string.voice_retry), onClick = viewModel::retryVoice)
             }
             state.voicePending != null -> {
                 Text(state.voicePending.orEmpty(), color = HechuraColors.TextPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

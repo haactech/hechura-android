@@ -38,6 +38,8 @@ data class VoiceCapture(
         denied = false,
     )
 
+    fun permissionGranted(): VoiceCapture = copy(denied = false)
+
     fun deniedMic(): VoiceCapture = copy(listening = false, denied = true, pending = null)
 
     fun partial(text: String): VoiceCapture = if (listening || !finalized) copy(transcript = text) else this

@@ -66,6 +66,14 @@ class VoiceTest {
     }
 
     @Test
+    fun grantingMicInSettingsClearsDenialWithoutStartingRecording() {
+        val granted = VoiceCapture().deniedMic().permissionGranted()
+        assertFalse(granted.denied)
+        assertFalse(granted.listening)
+        assertTrue(granted.press().listening)
+    }
+
+    @Test
     fun aDeniedMicDoesNotListen() {
         val voice = VoiceCapture().press().deniedMic()
         assertTrue(voice.denied)
