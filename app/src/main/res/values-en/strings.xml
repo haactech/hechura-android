@@ -31,7 +31,8 @@
     <string name="move_left">Move to the left</string>
     <string name="stay_still">Stay still…</string>
     <string name="hold_still">Hold still…</string>
-    <string name="camera_hint">Phone at 105 cm · you at 120 cm</string>
+    <string name="camera_hint">Chest or waist height · about 2 m away</string>
+    <string name="level_phone">Straighten the phone</string>
     <string name="camera_help">How to take the photo</string>
     <string name="camera_switch_to_front">Use the front camera</string>
     <string name="camera_switch_to_back">Use the back camera</string>
@@ -46,7 +47,7 @@
     <string name="onb1_step_palette">Your palette</string>
     <string name="onb1_step_outfit">Your outfit</string>
     <string name="onb2_title">Prop the phone and step back</string>
-    <string name="onb2_body">Put it on a table or shelf at waist height. Stand four feet away, facing it, in good light.</string>
+    <string name="onb2_body">Put it on a table or shelf, at chest or waist height. Stand about two meters away, facing it, in good light.</string>
     <string name="onb3_title">The camera shoots by itself</string>
     <string name="onb3_body">Fit inside the silhouette. When you are in position it turns green and counts three seconds. Nothing to tap.</string>
 
