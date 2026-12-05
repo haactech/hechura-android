@@ -449,6 +449,20 @@ class StyleDirectionDecodingTest {
     }
 
     @Test
+    fun garmentTypeIsTheFixedFieldForTheSilhouette() {
+        val json = """
+            {"session_id":"s","phase":"preview","turn":3,"message":"Elige","input_mode":"preview","is_final":false,
+             "direction":{"ideas":[{"id":"idea_1","slot":"lower_body","garment":"Pantalón","garment_type":"chino"}]}}
+            """.trimIndent()
+        val idea = HechuraJson.decodeFromString<ChatResponse>(json).direction!!.ideas.single()
+        assertEquals("chino", idea.garmentType)
+        val item = HechuraJson.decodeFromString<org.hechura.app.model.ShoppingItemDto>(
+            """{"slot":"outerwear","description":"Saco","garment_type":"blazer","products":[]}""",
+        )
+        assertEquals("blazer", item.garmentType)
+    }
+
+    @Test
     fun outfitRowsComeInShirtPantsJacketOrder() {
         val groups = HechuraJson.decodeFromString<ChatResponse>(nineIdeas()).direction!!.ideasBySlot
         assertEquals(listOf("upper_body", "lower_body", "outerwear"), groups.map { it.slot })
