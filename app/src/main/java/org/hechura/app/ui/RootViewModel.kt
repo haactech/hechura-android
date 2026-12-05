@@ -2,6 +2,7 @@ package org.hechura.app.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,6 +56,8 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
     var checkingInvite by mutableStateOf(false)
         private set
     var inviteError by mutableStateOf<String?>(null)
+        private set
+    var canReuseLastPhoto by mutableStateOf(graph.lastPhoto.available())
         private set
 
     private var savedReturn: Route = Route.Camera
@@ -127,7 +130,24 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
         sessionId = null
         imageUrl = null
         uploadError = null
+        canReuseLastPhoto = graph.lastPhoto.available()
         route = Route.Camera
+    }
+
+    /** One tap: a new session from the photo already on this phone. No camera. */
+    fun useLastPhoto() {
+        val jpeg = graph.lastPhoto.load()
+        val bitmap = jpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        if (bitmap == null) {
+            canReuseLastPhoto = false
+            return
+        }
+        photo = bitmap
+        sessionId = null
+        imageUrl = null
+        uploadError = null
+        route = Route.Preview
+        usePhoto()
     }
 
     fun usePhoto() {
@@ -141,6 +161,8 @@ class RootViewModel(app: Application) : AndroidViewModel(app) {
             uploadError = null
             try {
                 val jpeg = bitmap.toJpeg()
+                graph.lastPhoto.save(jpeg)
+                canReuseLastPhoto = true
                 val id = UUID.randomUUID().toString()
                 val response = graph.client.uploadImage(id, jpeg)
                 sessionId = response.sessionId

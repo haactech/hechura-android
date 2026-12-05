@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.hechura.app.ui.theme.TexturedBackground
@@ -67,6 +68,12 @@ fun RootScreen(viewModel: RootViewModel = viewModel()) {
                 looks = saved,
                 onClose = viewModel::closeSaved,
                 onDelete = viewModel::removeSaved,
+            )
+        }
+        if (viewModel.route == Route.Camera && viewModel.canReuseLastPhoto) {
+            LastPhotoPrompt(
+                onUse = viewModel::useLastPhoto,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         DebugSentryHost()

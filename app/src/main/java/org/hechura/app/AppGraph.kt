@@ -15,16 +15,19 @@ import org.hechura.app.data.HechuraClient
 import org.hechura.app.data.InstallIdStore
 import org.hechura.app.data.TrackOnce
 import org.hechura.app.data.InviteCodeStore
+import org.hechura.app.data.LastPhotoStore
 import org.hechura.app.data.PhotoConsentStore
 import org.hechura.app.data.SavedLooksStore
 import org.hechura.app.domain.AnalyticsContext
 import org.hechura.app.domain.AnalyticsSessionType
+import org.hechura.app.domain.LAST_PHOTO_RETENTION_MS
 
 class AppGraph(context: Context) {
     val crashReporter = crashReporterFor(BuildConfig.SENTRY_DSN) { SentryCrashReporter() }
     val inviteStore = InviteCodeStore(context)
     val consentStore = PhotoConsentStore(context)
     val savedLooks = SavedLooksStore(context.filesDir)
+    val lastPhoto = LastPhotoStore(context.filesDir, LAST_PHOTO_RETENTION_MS)
 
     private val unauthorized = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val unauthorizedEvents = unauthorized.asSharedFlow()

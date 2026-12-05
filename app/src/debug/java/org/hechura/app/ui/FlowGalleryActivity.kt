@@ -6,10 +6,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.hechura.app.ui.theme.HechuraColors
 import org.hechura.app.model.ColorSwatchDto
 import org.hechura.app.model.LookItem
 import org.hechura.app.model.ProductDto
@@ -27,6 +37,7 @@ import org.hechura.app.ui.theme.TexturedBackground
  *
  * adb shell am start -n org.hechura.app/.ui.FlowGalleryActivity --es screen recommendation
  * adb shell am start -n org.hechura.app/.ui.FlowGalleryActivity --es screen ideas
+ * adb shell am start -n org.hechura.app/.ui.FlowGalleryActivity --es screen reuse
  */
 class FlowGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,12 +47,33 @@ class FlowGalleryActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(obsidian),
             navigationBarStyle = SystemBarStyle.dark(obsidian),
         )
-        val startOnIdeas = intent?.getStringExtra("screen") == "ideas"
+        val screen = intent?.getStringExtra("screen")
+        val startOnIdeas = screen == "ideas"
         setContent {
             var ideas by remember { mutableStateOf(startOnIdeas) }
+            var reused by remember { mutableStateOf(false) }
             val state = galleryState(showIdeas = ideas)
             HechuraTheme {
-                if (ideas) {
+                if (screen == "reuse") {
+                    Box(Modifier.fillMaxSize()) {
+                        CameraScreen(onCapture = {}, onSaved = {}, showSaved = false, onHelp = {})
+                        LastPhotoPrompt(
+                            onUse = { reused = true },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                        if (reused) {
+                            Text(
+                                "Sesión nueva con tu última foto",
+                                color = HechuraColors.TextPrimary,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 72.dp)
+                                    .background(HechuraColors.Bg, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
+                } else if (ideas) {
                     StylePreviewSheet(
                         state = state,
                         onClose = { ideas = false },
