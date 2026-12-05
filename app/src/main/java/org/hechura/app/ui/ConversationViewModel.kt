@@ -498,11 +498,17 @@ class ConversationViewModel(
         }
     }
 
-    /** A revised selection can ask for looks again after the first poll finished. */
+    /**
+     * A revised selection can ask for looks again after the first poll finished.
+     * Drop the previous outfits first so the new recommendation replaces them.
+     */
     private fun restartLookPolling() {
         pollingJob?.cancel()
         pollingJob = null
         didOpenLooks = false
+        _state.update {
+            it.copy(looks = emptyList(), showLooks = false, lookPhase = LookPhase.HIDDEN, lookTimeout = null)
+        }
         startLookPolling()
     }
 
